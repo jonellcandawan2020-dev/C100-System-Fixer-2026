@@ -194,6 +194,9 @@ class MainActivity : ComponentActivity() {
                             Button(onClick = { runOptimization() }, enabled = !busy, modifier = Modifier.fillMaxWidth().height(62.dp), colors = ButtonDefaults.buttonColors(containerColor = Yellow, contentColor = Black, disabledContainerColor = Color(0xFF8A7600))) {
                                 Text("⚡  ONE-CLICK OPTIMIZATION", fontWeight = FontWeight.Black, fontSize = 15.sp)
                             }
+                            OutlinedButton(onClick = { downloadShizuku() }, modifier = Modifier.fillMaxWidth().height(48.dp)) {
+                                Text("⬇  DOWNLOAD SHIZUKU APK", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+                            }
                             OutlinedButton(onClick = { ShizukuBridge.connect(this@MainActivity) { shizukuStatus = it } }, modifier = Modifier.fillMaxWidth().height(42.dp)) {
                                 Text(if (ShizukuBridge.isConnected()) "SHIZUKU CONNECTED" else "CONNECT / AUTHORIZE SHIZUKU", fontWeight = FontWeight.Bold)
                             }
