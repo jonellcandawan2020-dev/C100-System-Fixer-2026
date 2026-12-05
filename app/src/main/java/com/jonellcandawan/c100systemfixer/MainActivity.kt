@@ -547,23 +547,53 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                             Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
-                                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                                    Text("DEVELOPER", color = Yellow, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
+                                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text("DEVELOPER & SOCIAL", color = Yellow, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
                                     Text("Developed by", color = Muted, fontSize = 12.sp)
                                     Text("Jonell Candawan", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
                                     OutlinedButton(onClick = { openUrl("https://www.facebook.com/share/1CySVbrLud/?mibextid=wwXIfr") }, modifier = Modifier.fillMaxWidth()) {
-                                        Text("CONTACT DEVELOPER  ↗", fontWeight = FontWeight.Bold)
+                                        Text("f", color = Color(0xFF1877F2), fontSize = 21.sp, fontWeight = FontWeight.Black)
+                                        Spacer(Modifier.width(10.dp))
+                                        Text("Facebook • Contact Me", fontWeight = FontWeight.Bold)
+                                    }
+                                    OutlinedButton(onClick = { openUrl("https://youtube.com/@emuzoneyt4694?si=FDVEK3A76M_c2Qhh") }, modifier = Modifier.fillMaxWidth()) {
+                                        Text("▶", color = Color(0xFFFF0033), fontSize = 17.sp, fontWeight = FontWeight.Black)
+                                        Spacer(Modifier.width(10.dp))
+                                        Text("YouTube • Subscribe", fontWeight = FontWeight.Bold)
                                     }
                                 }
                             }
                             Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
-                                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
                                     Text("SUPPORT THE DEVELOPER", color = Yellow, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.3.sp)
-                                    Text("Your support is appreciated and helps me continue improving this app.", color = Color.White, fontSize = 13.sp, lineHeight = 19.sp)
-                                    Text("GCash", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                    Text("09564536431", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Black, letterSpacing = 0.8.sp)
-                                    Text("JONELL CANDAWAN", color = Yellow, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                                    Text("If you find this app useful, you may support its continued development. Thank you!", color = Color.White, fontSize = 13.sp, lineHeight = 19.sp)
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text("G", color = Color(0xFF00AEEF), fontSize = 22.sp, fontWeight = FontWeight.Black)
+                                        Spacer(Modifier.width(10.dp))
+                                        Column {
+                                            Text("GCash", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                            Text("09564536431", color = Muted, fontSize = 14.sp)
+                                            Text("JONELL CANDAWAN", color = Yellow, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                    Divider(color = Color(0xFF3A3A3A))
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text("P", color = Color(0xFF0070E0), fontSize = 22.sp, fontWeight = FontWeight.Black)
+                                        Spacer(Modifier.width(10.dp))
+                                        Column {
+                                            Text("PayPal", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                            Text("jonellcandawan2020@gmail.com", color = Muted, fontSize = 13.sp)
+                                        }
+                                    }
                                 }
+                            }
+                            Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
+                                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("DISCLAIMER", color = Yellow, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
+                                    Text("C100 System Fixer is an independent utility and is not affiliated with or endorsed by realme. Features are limited by Android permissions and device compatibility. Some functions require Shizuku authorization. Results may vary, and no performance improvement is guaranteed. Use the app at your own discretion.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                                }
+                            }
+                        }
                             }
                             Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
                                 Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
