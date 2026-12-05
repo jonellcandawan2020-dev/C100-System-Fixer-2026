@@ -18,6 +18,9 @@ import android.net.NetworkCapabilities
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -79,6 +82,11 @@ class MainActivity : ComponentActivity() {
         }
         registerReceiver(downloadReceiver, IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE), Context.RECEIVER_NOT_EXPORTED)
         setContent {
+            var showBrandIntro by remember { mutableStateOf(true) }
+            LaunchedEffect(Unit) {
+                delay(2000)
+                showBrandIntro = false
+            }
             var showDisclaimer by remember { mutableStateOf(!prefs.getBoolean("disclaimer_accepted_v2", false)) }
             var page by remember { mutableStateOf("Home") }
             var used by remember { mutableLongStateOf(storageUsed()) }
@@ -174,7 +182,16 @@ class MainActivity : ComponentActivity() {
                 }
             }
             MaterialTheme(colorScheme = darkColorScheme(primary = Yellow, onPrimary = Black, background = Black, surface = Panel, onSurface = Color.White)) {
-                if (showDisclaimer) {
+                if (showBrandIntro) {
+                    Box(Modifier.fillMaxSize().background(Black), contentAlignment = Alignment.Center) {
+                        Image(
+                            painter = painterResource(id = R.drawable.c100_brand_intro),
+                            contentDescription = "C100 System Fixer introduction",
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Fit
+                        )
+                    }
+                } else if (showDisclaimer) {
                     DisclaimerIntro(
                         onAgree = {
                             prefs.edit().putBoolean("disclaimer_accepted_v2", true).apply()
