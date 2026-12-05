@@ -54,6 +54,8 @@ class MainActivity : ComponentActivity() {
             var result by remember { mutableStateOf("Ready. Run Smart Scan or One-Click Optimization.") }
             var busy by remember { mutableStateOf(false) }
             var activityLabel by remember { mutableStateOf("SYSTEM READY") }
+            var devEnabled by remember { mutableStateOf(developerOptionsEnabled()) }
+            var devDialog by remember { mutableStateOf<String?>(null) }
             val scope = rememberCoroutineScope()
             val logs = remember {
                 mutableStateListOf<String>().apply {
@@ -193,14 +195,70 @@ class MainActivity : ComponentActivity() {
                         }
                         "Developer Optimization" -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text("Developer Optimization", color = Yellow, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                            InfoCard("1. Enable Developer Options", "Open About Phone, find Build Number or Version, then tap it seven times. Menu names vary by realme UI.")
+                            Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("DEVELOPER OPTIONS STATUS", color = Yellow, fontWeight = FontWeight.ExtraBold)
+                                    Text(if (devEnabled) "ENABLED • Settings are available to configure" else "DISABLED • Enable this first to use the options below", color = if (devEnabled) Color(0xFF78D68B) else Color(0xFFFFB74D), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    OutlinedButton(onClick = { devEnabled = developerOptionsEnabled(); log("SUCCESS", "Developer Status", if (devEnabled) "Developer Options enabled." else "Developer Options disabled.") }, modifier = Modifier.fillMaxWidth()) { Text("REFRESH DEVELOPER STATUS") }
+                                }
+                            }
+                            InfoCard("First-time setup", "If disabled, open About Phone and tap Build Number or Version seven times. The exact menu name may vary by realme UI.")
                             ActionButton("OPEN ABOUT PHONE") { openSetting(Settings.ACTION_DEVICE_INFO_SETTINGS); log("OPENED", "About Phone", "Opened device settings.") }
-                            InfoCard("2. Animation scales", "In Developer Options, set Window, Transition and Animator scales to 0.5x if preferred. Change manually.")
-                            InfoCard("3. Background process limit", "Keep Standard Limit for normal use. Restricting background apps can break notifications.")
-                            InfoCard("4. USB debugging", "Keep OFF unless needed for a trusted development task. This app does not require it.")
-                            InfoCard("5. Force GPU rendering", "Compatibility varies. Leave default unless you understand the effect.")
-                            ActionButton("OPEN DEVELOPER OPTIONS") { openSetting(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS); log("OPENED", "Developer Options", "Opened settings. System changes remain manual.") }
-                            Text("Protected system settings cannot be silently changed by this app.", color = Muted, fontSize = 12.sp)
+                            Text("PERFORMANCE SETTINGS", color = Yellow, fontWeight = FontWeight.ExtraBold, fontSize = 12.sp, letterSpacing = 1.sp)
+                            FeatureCard("Animation Scale", "Choose Window, Transition and Animator scale values.") { devEnabled = developerOptionsEnabled(); devDialog = "Animation Scale" }
+                            FeatureCard("Background Process Limit", "Choose a process-limit target and review the Android setting.") { devEnabled = developerOptionsEnabled(); devDialog = "Background Process Limit" }
+                            FeatureCard("USB Debugging", "Review USB debugging and its security warning.") { devEnabled = developerOptionsEnabled(); devDialog = "USB Debugging" }
+                            FeatureCard("Force GPU Rendering", "Check whether the option exists on this Android version.") { devEnabled = developerOptionsEnabled(); devDialog = "Force GPU Rendering" }
+                            ActionButton("OPEN DEVELOPER OPTIONS") { devEnabled = developerOptionsEnabled(); if (devEnabled) { openSetting(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS); log("OPENED", "Developer Options", "Opened Android Developer Options.") } else { devDialog = "Enable Developer Options first" } }
+                            Text("Android controls protected settings. Choices here guide you to the matching system page; the app will not report a setting as changed unless Android confirms it.", color = Muted, fontSize = 11.sp, lineHeight = 15.sp)
+                            if (devDialog != null) {
+                                val dialogTitle = devDialog!!
+                                val blocked = !devEnabled
+                                AlertDialog(
+                                    onDismissRequest = { devDialog = null },
+                                    title = { Text(if (blocked) "Enable Developer Options first" else dialogTitle, color = Yellow, fontWeight = FontWeight.Bold) },
+                                    text = {
+                                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            if (blocked) {
+                                                Text("Developer Options is currently OFF. Open About Phone, tap Build Number or Version seven times, then return here and refresh the status.", color = Color.White)
+                                            } else when (dialogTitle) {
+                                                "Animation Scale" -> {
+                                                    Text("Select a target value. Android will open Developer Options so you can apply it to Window, Transition and Animator scales.", color = Color.White)
+                                                    listOf("Off (0x)", "0.5x", "1x (default)", "1.5x", "2x", "5x", "10x").forEach { choice ->
+                                                        TextButton(onClick = { devDialog = null; log("SELECTED", "Animation Scale", "Selected target $choice; Android setting must be applied manually."); openSetting(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS) }, modifier = Modifier.fillMaxWidth()) { Text(choice, color = Yellow) }
+                                                    }
+                                                }
+                                                "Background Process Limit" -> {
+                                                    Text("Choose a target. Standard Limit is recommended for everyday use; restricting background apps can delay notifications.", color = Color.White)
+                                                    listOf("Standard limit (recommended)", "At most 1 process", "At most 2 processes", "At most 3 processes", "At most 4 processes", "No background processes").forEach { choice ->
+                                                        TextButton(onClick = { devDialog = null; log("SELECTED", "Background Process Limit", "Selected target $choice; apply manually in Android Developer Options."); openSetting(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS) }, modifier = Modifier.fillMaxWidth()) { Text(choice, color = Yellow) }
+                                                    }
+                                                }
+                                                "USB Debugging" -> {
+                                                    Text("USB debugging allows a connected computer to issue developer commands. Enable it only when needed and approve only computers you trust.", color = Color.White)
+                                                }
+                                                else -> {
+                                                    Text("Force GPU rendering may be absent or behave differently on newer Android versions. Check the option in Android Developer Options and leave it at the default if unsure.", color = Color.White)
+                                                }
+                                            }
+                                        }
+                                    },
+                                    confirmButton = {
+                                        TextButton(onClick = {
+                                            devDialog = null
+                                            if (blocked) {
+                                                openSetting(Settings.ACTION_DEVICE_INFO_SETTINGS)
+                                                log("OPENED", "About Phone", "Developer Options was disabled; opened About Phone for setup.")
+                                            } else {
+                                                openSetting(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
+                                                log("OPENED", dialogTitle, "Opened Android Developer Options. Confirm or change the setting manually.")
+                                            }
+                                        }) { Text(if (blocked) "OPEN ABOUT PHONE" else "OPEN SETTINGS", color = Yellow) }
+                                    },
+                                    dismissButton = { TextButton(onClick = { devDialog = null }) { Text("CANCEL", color = Muted) } },
+                                    containerColor = Panel
+                                )
+                            }
                         }
                         "Gaming Guide" -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text("Gaming Guide", color = Yellow, fontSize = 21.sp, fontWeight = FontWeight.Bold)
