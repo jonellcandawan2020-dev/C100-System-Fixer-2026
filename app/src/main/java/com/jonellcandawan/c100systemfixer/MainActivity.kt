@@ -45,6 +45,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
+            var showDisclaimer by remember { mutableStateOf(!prefs.getBoolean("disclaimer_accepted_v2", false)) }
             var page by remember { mutableStateOf("Home") }
             var used by remember { mutableLongStateOf(storageUsed()) }
             var free by remember { mutableLongStateOf(storageFree()) }
@@ -118,6 +119,14 @@ class MainActivity : ComponentActivity() {
                 }
             }
             MaterialTheme(colorScheme = darkColorScheme(primary = Yellow, onPrimary = Black, background = Black, surface = Panel, onSurface = Color.White)) {
+                if (showDisclaimer) {
+                    DisclaimerIntro(
+                        onAgree = {
+                            prefs.edit().putBoolean("disclaimer_accepted_v2", true).apply()
+                            showDisclaimer = false
+                        }
+                    )
+                } else {
                 Column(Modifier.fillMaxSize().background(Black).statusBarsPadding()) {
                     Row(Modifier.fillMaxWidth().background(Panel).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("C100", color = Black, fontWeight = FontWeight.Black, modifier = Modifier.background(Yellow).padding(10.dp))
@@ -278,6 +287,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
+                }
             }
         }
     }
@@ -313,6 +323,56 @@ class MainActivity : ComponentActivity() {
         catch (_: Exception) { try { startActivity(Intent(Settings.ACTION_SETTINGS)) } catch (_: Exception) {} }
     }
     private fun openUrl(url: String) { try { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))) } catch (_: Exception) {} }
+}
+
+
+@Composable private fun DisclaimerIntro(onAgree: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().background(Black).statusBarsPadding().navigationBarsPadding().padding(22.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Box(
+            Modifier.size(104.dp).background(Yellow, androidx.compose.foundation.shape.RoundedCornerShape(26.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Text("C100", color = Black, fontSize = 30.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+        }
+        Spacer(Modifier.height(22.dp))
+        Text("SYSTEM FIXER", color = Yellow, fontSize = 25.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+        Text("REALME C100 4G • 2026", color = Muted, fontSize = 11.sp, letterSpacing = 1.5.sp)
+        Spacer(Modifier.height(28.dp))
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Panel),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("IMPORTANT DISCLAIMER", color = Yellow, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+                Text(
+                    "C100 System Fixer 2026 is an independent utility app developed by Jonell Candawan. It is not affiliated with, endorsed by, or an official app of realme.",
+                    color = Color.White, fontSize = 13.sp, lineHeight = 19.sp
+                )
+                Text(
+                    "Tools work only within Android's supported permissions. Some actions open system settings and must be completed manually. Results may vary by device and software version.",
+                    color = Muted, fontSize = 12.sp, lineHeight = 18.sp
+                )
+                Text(
+                    "Use this app at your own discretion. It does not guarantee performance improvements and is not a replacement for official device support.",
+                    color = Muted, fontSize = 12.sp, lineHeight = 18.sp
+                )
+            }
+        }
+        Spacer(Modifier.height(22.dp))
+        Button(
+            onClick = onAgree,
+            modifier = Modifier.fillMaxWidth().height(56.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Yellow, contentColor = Black)
+        ) {
+            Text("I AGREE • CONTINUE", fontSize = 15.sp, fontWeight = FontWeight.Black, letterSpacing = 0.6.sp)
+        }
+        Spacer(Modifier.height(18.dp))
+        Text("Developed by Jonell Candawan", color = Yellow, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+    }
 }
 
 @Composable private fun FeatureCard(title: String, detail: String, onClick: () -> Unit) {
