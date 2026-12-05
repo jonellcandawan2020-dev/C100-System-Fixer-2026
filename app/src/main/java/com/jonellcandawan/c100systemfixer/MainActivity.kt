@@ -31,6 +31,8 @@ import androidx.compose.ui.unit.sp
 import java.util.Locale
 import java.text.SimpleDateFormat
 import java.util.Date
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private val Black = Color(0xFF101010)
 private val Panel = Color(0xFF1D1D1D)
@@ -49,7 +51,10 @@ class MainActivity : ComponentActivity() {
             var free by remember { mutableLongStateOf(storageFree()) }
             var battery by remember { mutableIntStateOf(batteryPercent()) }
             var network by remember { mutableStateOf(networkStatus()) }
-            var result by remember { mutableStateOf("Ready. Run a scan or safe optimization.") }
+            var result by remember { mutableStateOf("Ready. Run Smart Scan or One-Click Optimization.") }
+            var busy by remember { mutableStateOf(false) }
+            var activityLabel by remember { mutableStateOf("SYSTEM READY") }
+            val scope = rememberCoroutineScope()
             val logs = remember {
                 mutableStateListOf<String>().apply {
                     prefs.getString("logs", "")?.split("\n")?.filter { it.isNotBlank() }?.let { addAll(it) }
@@ -64,13 +69,54 @@ class MainActivity : ComponentActivity() {
             fun refresh() {
                 used = storageUsed(); free = storageFree(); battery = batteryPercent(); network = networkStatus()
                 result = "Device status refreshed."
-                log("SUCCESS", "Smart Scan", "Device, app data storage, battery and network checked.")
             }
-            fun optimize() {
-                val removed = clearOwnCache()
-                refresh()
-                result = "Safe cleanup completed. Cleared " + fmt(removed) + " of this app's temporary cache. Other apps and personal files were not changed."
-                log("SUCCESS", "One-Click Optimization", "Removed " + fmt(removed) + " from this app's cache only.")
+            fun runSmartScan() {
+                if (busy) return
+                scope.launch {
+                    busy = true
+                    activityLabel = "SCANNING DEVICE"
+                    log("RUNNING", "Smart Scan", "Starting device overview scan...")
+                    delay(350)
+                    log("SUCCESS", "Device", Build.MANUFACTURER + " " + Build.MODEL + " • Android " + Build.VERSION.RELEASE)
+                    activityLabel = "CHECKING STORAGE"
+                    delay(350)
+                    used = storageUsed(); free = storageFree()
+                    log("SUCCESS", "Storage", fmt(used) + " used • " + fmt(free) + " free (app data volume)")
+                    activityLabel = "CHECKING BATTERY"
+                    delay(350)
+                    battery = batteryPercent()
+                    log("SUCCESS", "Battery", battery.toString() + "%")
+                    activityLabel = "CHECKING NETWORK"
+                    delay(350)
+                    network = networkStatus()
+                    log("SUCCESS", "Network", network)
+                    result = "Smart Scan completed. See the log below for the overview."
+                    log("SUCCESS", "Smart Scan", "All available overview checks completed.")
+                    activityLabel = "SCAN COMPLETE"
+                    busy = false
+                }
+            }
+            fun runOptimization() {
+                if (busy) return
+                scope.launch {
+                    busy = true
+                    activityLabel = "STARTING OPTIMIZATION"
+                    log("RUNNING", "One-Click Optimization", "Starting safe cleanup...")
+                    delay(450)
+                    activityLabel = "CHECKING APP CACHE"
+                    log("RUNNING", "Cache Check", "Checking this app's temporary cache...")
+                    delay(450)
+                    val removed = clearOwnCache()
+                    log("SUCCESS", "Cache Cleanup", "Removed " + fmt(removed) + " from this app's temporary cache only.")
+                    activityLabel = "REFRESHING STATUS"
+                    delay(350)
+                    used = storageUsed(); free = storageFree(); battery = batteryPercent(); network = networkStatus()
+                    log("SUCCESS", "Status Refresh", "Battery, network and app storage readings refreshed.")
+                    result = "Safe optimization completed. Only this app's temporary cache was cleared."
+                    log("SUCCESS", "One-Click Optimization", "Process completed.")
+                    activityLabel = "OPTIMIZATION COMPLETE"
+                    busy = false
+                }
             }
             MaterialTheme(colorScheme = darkColorScheme(primary = Yellow, onPrimary = Black, background = Black, surface = Panel, onSurface = Color.White)) {
                 Column(Modifier.fillMaxSize().background(Black).statusBarsPadding()) {
@@ -80,19 +126,38 @@ class MainActivity : ComponentActivity() {
                         Column { Text("SYSTEM FIXER", color = Yellow, fontWeight = FontWeight.Black, letterSpacing = 2.sp); Text("REALME C100 4G • 2026", color = Muted, fontSize = 10.sp) }
                     }
                     when (page) {
-                        "Home" -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text("Device Overview", color = Yellow, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                            InfoCard("Device", Build.MANUFACTURER + " " + Build.MODEL + " • Android " + Build.VERSION.RELEASE)
-                            InfoCard("Battery", battery.toString() + "%")
-                            InfoCard("Network", network)
-                            InfoCard("Storage", fmt(used) + " used • " + fmt(free) + " free in app data volume only")
-                            ActionButton("SMART SCAN") { refresh(); page = "Diagnostics" }
-                            FeatureCard("One-Click Optimization", "Clear this app's temporary cache and refresh checks.") { page = "One-Click Optimization" }
-                            FeatureCard("Developer Optimization", "Guided steps and shortcuts to Android settings.") { page = "Developer Optimization" }
+                        "Home" -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("QUICK ACTIONS", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                            Button(onClick = { runOptimization() }, enabled = !busy, modifier = Modifier.fillMaxWidth().height(62.dp), colors = ButtonDefaults.buttonColors(containerColor = Yellow, contentColor = Black, disabledContainerColor = Color(0xFF8A7600))) {
+                                Text("⚡  ONE-CLICK OPTIMIZATION", fontWeight = FontWeight.Black, fontSize = 15.sp)
+                            }
+                            OutlinedButton(onClick = { runSmartScan() }, enabled = !busy, modifier = Modifier.fillMaxWidth().height(48.dp)) {
+                                Text("SMART SCAN", fontWeight = FontWeight.Bold)
+                            }
+                            if (busy) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth().background(Panel, androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).padding(12.dp)) {
+                                    CircularProgressIndicator(modifier = Modifier.size(22.dp), color = Yellow, strokeWidth = 2.dp)
+                                    Column {
+                                        Text(activityLabel, color = Yellow, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                        Text("Please wait while the checks run...", color = Muted, fontSize = 10.sp)
+                                    }
+                                }
+                            } else {
+                                Text(activityLabel, color = Yellow, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            }
+                            Text("LIVE LOG", color = Yellow, fontSize = 13.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                            Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
+                                Column(Modifier.fillMaxWidth().heightIn(min = 110.dp, max = 230.dp).verticalScroll(rememberScrollState()).padding(9.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    if (logs.isEmpty()) Text("System ready. Tap Smart Scan or One-Click Optimization.", color = Muted, fontSize = 10.sp)
+                                    logs.take(18).forEach { LogLine(it) }
+                                }
+                            }
+                            Text("TOOLS", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                            FeatureCard("Other Tools", "Battery, storage, temperature, network and device tools.") { page = "Other Tools" }
+                            FeatureCard("Developer Optimization", "Guided Android settings shortcuts.") { page = "Developer Optimization" }
                             FeatureCard("Gaming Guide", "Safe gaming and Mobile Legends tips.") { page = "Gaming Guide" }
-                            FeatureCard("App Diagnostics", "Open Android app and battery management settings.") { page = "App Diagnostics" }
-                            FeatureCard("Other Tools", "Battery, storage, network, temperature and device tools.") { page = "Other Tools" }
-                            Text("Developed by Jonell Candawan", color = Muted, fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+                            FeatureCard("App Diagnostics", "Android app and battery management settings.") { page = "App Diagnostics" }
+                            Text("Developed by Jonell Candawan", color = Muted, fontSize = 10.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
                         }
                         "Diagnostics" -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text("Smart Scan Results", color = Yellow, fontSize = 21.sp, fontWeight = FontWeight.Bold)
@@ -110,7 +175,7 @@ class MainActivity : ComponentActivity() {
                             Text("One-Click Optimization", color = Yellow, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                             InfoCard("Safe action", "This clears only C100 System Fixer's own temporary cache. It does not delete photos, files or other apps' data.")
                             InfoCard("Android limitation", "Ordinary apps cannot force-stop other apps, clear their private data, boost physical RAM or silently change protected system settings.")
-                            AnimatedActionButton("START SAFE OPTIMIZATION", onClick = { optimize() })
+                            AnimatedActionButton("START SAFE OPTIMIZATION", onClick = { runOptimization() })
                             InfoCard("Latest result", result)
                             ActionButton("VIEW OPTIMIZATION LOGS") { page = "Logs" }
                         }
@@ -192,7 +257,7 @@ class MainActivity : ComponentActivity() {
                             Text("Optimization Logs", color = Yellow, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                             Text("SUCCESS means a check or app action completed. OPENED means Android settings was requested, not that a system setting changed.", color = Muted, fontSize = 12.sp)
                             if (logs.isEmpty()) InfoCard("No logs yet", "Run Smart Scan or One-Click Optimization to record activity.")
-                            logs.forEach { InfoCard(if (it.contains("| SUCCESS |")) "SUCCESS" else if (it.contains("| FAILED |")) "FAILED" else "ACTIVITY", it) }
+                            logs.forEach { LogLine(it) }
                             if (logs.isNotEmpty()) ActionButton("CLEAR LOGS") { logs.clear(); prefs.edit().remove("logs").apply() }
                         }
                         "Settings" -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -205,8 +270,8 @@ class MainActivity : ComponentActivity() {
                         else -> Column(Modifier.weight(1f).padding(16.dp)) { Text(page, color = Yellow, fontSize = 21.sp, fontWeight = FontWeight.Bold) }
                     }
                     NavigationBar(containerColor = Panel, modifier = Modifier.navigationBarsPadding()) {
-                        listOf("Home", "Diagnostics", "Logs", "Settings").forEach { item ->
-                            NavigationBarItem(selected = page == item, onClick = { page = item }, icon = { Text(when(item) { "Home" -> "⌂"; "Diagnostics" -> "✓"; "Logs" -> "≡"; else -> "⚙" }) }, label = { Text(item, fontSize = 10.sp) })
+                        listOf("Home", "Other Tools", "Logs").forEach { item ->
+                            NavigationBarItem(selected = page == item, onClick = { page = item }, icon = { Text(when(item) { "Home" -> "⌂"; "Other Tools" -> "⚒"; else -> "≡" }) }, label = { Text(item, fontSize = 10.sp) })
                         }
                     }
                 }
@@ -286,3 +351,19 @@ class MainActivity : ComponentActivity() {
     }
 }
 private fun fmt(bytes: Long): String = String.format(Locale.US, "%.2f GB", bytes / (1024.0 * 1024.0 * 1024.0))
+
+@Composable private fun LogLine(entry: String) {
+    val status = when {
+        entry.contains("| SUCCESS |") -> "SUCCESS"
+        entry.contains("| FAILED |") -> "FAILED"
+        entry.contains("| RUNNING |") -> "RUNNING"
+        else -> "INFO"
+    }
+    val tint = when (status) {
+        "SUCCESS" -> Color(0xFF78D68B)
+        "FAILED" -> Color(0xFFFF6B6B)
+        "RUNNING" -> Yellow
+        else -> Muted
+    }
+    Text(entry, color = tint, fontSize = 9.sp, lineHeight = 12.sp)
+}
