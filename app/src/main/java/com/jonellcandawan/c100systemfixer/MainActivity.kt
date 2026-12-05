@@ -25,7 +25,7 @@ import java.util.Locale
 private val Black = Color(0xFF101010)
 private val Panel = Color(0xFF1D1D1D)
 private val Yellow = Color(0xFFFFD400)
-private val Muted = Color(0xFFB8B8B8)
+private val Muted = Color(0xFFB8B8B8) // subdued text
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
