@@ -45,7 +45,6 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            var accepted by remember { mutableStateOf(prefs.getBoolean("accepted", false)) }
             var page by remember { mutableStateOf("Home") }
             var used by remember { mutableLongStateOf(storageUsed()) }
             var free by remember { mutableLongStateOf(storageFree()) }
@@ -127,7 +126,7 @@ class MainActivity : ComponentActivity() {
                     }
                     when (page) {
                         "Home" -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("QUICK ACTIONS", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                            Text("QUICK ACTIONS", color = Yellow, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.8.sp)
                             Button(onClick = { runOptimization() }, enabled = !busy, modifier = Modifier.fillMaxWidth().height(62.dp), colors = ButtonDefaults.buttonColors(containerColor = Yellow, contentColor = Black, disabledContainerColor = Color(0xFF8A7600))) {
                                 Text("⚡  ONE-CLICK OPTIMIZATION", fontWeight = FontWeight.Black, fontSize = 15.sp)
                             }
@@ -145,19 +144,24 @@ class MainActivity : ComponentActivity() {
                             } else {
                                 Text(activityLabel, color = Yellow, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             }
-                            Text("LIVE LOG", color = Yellow, fontSize = 13.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                            Text("LIVE ACTIVITY LOG", color = Yellow, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.3.sp)
                             Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
                                 Column(Modifier.fillMaxWidth().heightIn(min = 110.dp, max = 230.dp).verticalScroll(rememberScrollState()).padding(9.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                     if (logs.isEmpty()) Text("System ready. Tap Smart Scan or One-Click Optimization.", color = Muted, fontSize = 10.sp)
                                     logs.take(18).forEach { LogLine(it) }
                                 }
                             }
-                            Text("TOOLS", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                            Text("MORE TOOLS", color = Yellow, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.8.sp)
                             FeatureCard("Other Tools", "Battery, storage, temperature, network and device tools.") { page = "Other Tools" }
                             FeatureCard("Developer Optimization", "Guided Android settings shortcuts.") { page = "Developer Optimization" }
                             FeatureCard("Gaming Guide", "Safe gaming and Mobile Legends tips.") { page = "Gaming Guide" }
                             FeatureCard("App Diagnostics", "Android app and battery management settings.") { page = "App Diagnostics" }
-                            Text("Developed by Jonell Candawan", color = Muted, fontSize = 10.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+                            Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text("C100 SYSTEM FIXER 2026", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                                Text("Developed by me", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                                Text("Jonell Candawan", color = Yellow, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.6.sp)
+                                Text("Disclaimer: Independent app • Not affiliated with realme • Use at your own discretion.", color = Muted, fontSize = 9.sp, lineHeight = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                            }
                         }
                         "Diagnostics" -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text("Smart Scan Results", color = Yellow, fontSize = 21.sp, fontWeight = FontWeight.Bold)
@@ -265,7 +269,7 @@ class MainActivity : ComponentActivity() {
                             InfoCard("Version", "1.1 • C100 System Fixer 2026")
                             InfoCard("About Me", "Created to help Realme C100 users diagnose common performance issues through safe and supported tools.\nDeveloped by Jonell Candawan")
                             ActionButton("CONTACT ME ON FACEBOOK") { openUrl("https://www.facebook.com/share/18o1vnbzFd/?mibextid=wwXIfr") }
-                            ActionButton("VIEW DISCLAIMER") { accepted = false }
+                            InfoCard("Disclaimer", "C100 System Fixer 2026 is an independent project developed by Jonell Candawan. It is not affiliated with realme. Use is voluntary and at your own discretion. Protected system changes remain under your control.")
                         }
                         else -> Column(Modifier.weight(1f).padding(16.dp)) { Text(page, color = Yellow, fontSize = 21.sp, fontWeight = FontWeight.Bold) }
                     }
@@ -275,7 +279,6 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
-                if (!accepted) Disclaimer(onAgree = { accepted = true; prefs.edit().putBoolean("accepted", true).apply() }, onExit = { finish() })
             }
         }
     }
@@ -333,23 +336,6 @@ class MainActivity : ComponentActivity() {
         Column(Modifier.padding(16.dp)) { Text(title, color = Yellow, fontWeight = FontWeight.Bold); Spacer(Modifier.height(4.dp)); Text(detail, color = Color.White, fontSize = 13.sp) }
     }
 }
-@Composable private fun Disclaimer(onAgree: () -> Unit, onExit: () -> Unit) {
-    var read by remember { mutableStateOf(false) }
-    Box(Modifier.fillMaxSize().background(Color(0xCC000000)), contentAlignment = Alignment.Center) {
-        Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth().padding(20.dp)) {
-            Column(Modifier.padding(20.dp).heightIn(max = 560.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("DISCLAIMER", color = Yellow, fontSize = 22.sp, fontWeight = FontWeight.Black)
-                Text("C100 System Fixer 2026 is an independent project developed by Jonell Candawan. It is not affiliated with realme. Use is voluntary and at your own discretion. Review settings before applying changes. This app does not guarantee that all performance issues will be resolved. Protected system changes remain under your control.", color = Color.White)
-                Text("Developed by Jonell Candawan", color = Muted)
-                if (!read) Button(onClick = { read = true }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Yellow, contentColor = Black)) { Text("I HAVE READ THE DISCLAIMER") }
-                else {
-                    Button(onClick = onAgree, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Yellow, contentColor = Black)) { Text("AGREE & CONTINUE") }
-                    OutlinedButton(onClick = onExit, modifier = Modifier.fillMaxWidth()) { Text("DISAGREE & EXIT") }
-                }
-            }
-        }
-    }
-}
 private fun fmt(bytes: Long): String = String.format(Locale.US, "%.2f GB", bytes / (1024.0 * 1024.0 * 1024.0))
 
 @Composable private fun LogLine(entry: String) {
@@ -365,5 +351,5 @@ private fun fmt(bytes: Long): String = String.format(Locale.US, "%.2f GB", bytes
         "RUNNING" -> Yellow
         else -> Muted
     }
-    Text(entry, color = tint, fontSize = 9.sp, lineHeight = 12.sp)
+    Text(entry, color = tint, fontSize = 10.sp, lineHeight = 14.sp, fontWeight = if (status == "SUCCESS" || status == "FAILED" || status == "RUNNING") FontWeight.SemiBold else FontWeight.Normal)
 }
