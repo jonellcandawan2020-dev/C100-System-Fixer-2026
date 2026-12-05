@@ -110,6 +110,7 @@ class MainActivity : ComponentActivity() {
             var optimizationProgress by remember { mutableIntStateOf(0) }
             var activityLabel by remember { mutableStateOf("SYSTEM READY") }
             var optimizationReport by remember { mutableStateOf("") }
+            var smartScanPercent by remember { mutableIntStateOf(0) }
             var devEnabled by remember { mutableStateOf(developerOptionsEnabled()) }
             var devDialog by remember { mutableStateOf<String?>(null) }
             var shizukuStatus by remember { mutableStateOf(ShizukuBridge.status()) }
@@ -137,6 +138,7 @@ class MainActivity : ComponentActivity() {
                     busy = true
                     optimizationProgress = 1
                     optimizationReport = ""
+                    smartScanPercent = 0
                     activityLabel = "SMART SCAN INITIALIZING"
                     log("RUNNING", "Smart Scan", "Preparing expanded device diagnostics...")
                     delay(2000)
@@ -261,10 +263,12 @@ class MainActivity : ComponentActivity() {
                     }
                     delay(250)
 
+                    val totalChecks = goodCount + badCount + unknownCount
+                    smartScanPercent = if (totalChecks > 0) (goodCount * 100 / totalChecks) else 0
                     optimizationProgress = 100
-                    optimizationReport = "GOOD: " + goodCount + "  •  BAD: " + badCount + "  •  UNKNOWN: " + unknownCount
-                    result = "Smart Scan finished. Review the GOOD/BAD/UNKNOWN diagnostic results in the activity log."
-                    log("SUCCESS", "Smart Scan", "100% SUCCESS • " + goodCount + " GOOD • " + badCount + " BAD • " + unknownCount + " UNKNOWN")
+                    optimizationReport = "SUCCESS RATE: " + smartScanPercent + "%  •  GOOD: " + goodCount + "  •  BAD: " + badCount + "  •  UNKNOWN: " + unknownCount
+                    result = "Smart Scan completed. " + smartScanPercent + "% of all checks passed. Review GOOD/BAD/UNKNOWN results in the activity log."
+                    log("INFO", "Smart Scan", "SCAN COMPLETED • SUCCESS RATE: " + smartScanPercent + "% • " + goodCount + " GOOD • " + badCount + " BAD • " + unknownCount + " UNKNOWN")
                     activityLabel = "SMART SCAN COMPLETE"
                     busy = false
                 }
@@ -426,9 +430,9 @@ class MainActivity : ComponentActivity() {
                                 }
                             } else if (activityLabel == "OPTIMIZATION COMPLETE" || activityLabel == "SMART SCAN COMPLETE") {
                                 Column(Modifier.fillMaxWidth().background(Panel, androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).border(2.dp, Color(0xFF78D68B), androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    Text("100%", color = Color(0xFF78D68B), fontSize = 42.sp, fontWeight = FontWeight.Black)
-                                    Text(if (activityLabel == "SMART SCAN COMPLETE") "SUCCESS" else "COMPLETED", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
-                                    Text(if (activityLabel == "SMART SCAN COMPLETE") "All health checks finished. See the LOG for GOOD/BAD results." else "Optimization process finished. Check the activity log for actual results.", color = Muted, fontSize = 11.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                    Text(if (activityLabel == "SMART SCAN COMPLETE") "$smartScanPercent%" else "100%", color = if (activityLabel == "SMART SCAN COMPLETE" && smartScanPercent < 100) Color(0xFFFF6B6B) else Color(0xFF78D68B), fontSize = 42.sp, fontWeight = FontWeight.Black)
+                                    Text(if (activityLabel == "SMART SCAN COMPLETE") "SUCCESS RATE" else "COMPLETED", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
+                                    Text(if (activityLabel == "SMART SCAN COMPLETE") "Scan finished. Only GOOD checks count as successful; BAD and UNKNOWN checks lower the score." else "Optimization process finished. Check the activity log for actual results.", color = Muted, fontSize = 11.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                                     if (optimizationReport.isNotBlank()) Text(optimizationReport, color = Yellow, fontSize = 12.sp, fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                                 }
                             } else {
