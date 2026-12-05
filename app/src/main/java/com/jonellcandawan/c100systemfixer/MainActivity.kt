@@ -594,14 +594,6 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         }
-                            }
-                            Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
-                                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text("DISCLAIMER", color = Yellow, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
-                                    Text("C100 System Fixer is an independent utility and is not affiliated with or endorsed by realme. Features are limited by Android permissions and device compatibility. Some functions require Shizuku authorization. Results may vary, and no performance improvement is guaranteed. Use the app at your own discretion.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
-                                }
-                            }
-                        }
                         else -> Column(Modifier.weight(1f).padding(16.dp)) { Text(page, color = Yellow, fontSize = 21.sp, fontWeight = FontWeight.Bold) }
                     }
                     NavigationBar(containerColor = Panel, modifier = Modifier.navigationBarsPadding()) {
