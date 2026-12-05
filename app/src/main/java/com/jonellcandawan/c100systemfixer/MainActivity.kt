@@ -62,7 +62,7 @@ class MainActivity : ComponentActivity() {
                             InfoCard("Device information", "CHECKED • ${Build.MANUFACTURER} ${Build.MODEL}")
                             InfoCard("Storage", "CHECKED • ${fmt(used)} used • ${fmt(free)} available in app data volume")
                             InfoCard("System update", "CHECK MANUALLY • Android does not expose a reliable universal update status to ordinary apps.")
-                            OutlinedButton(onClick = { openSetting(Settings.ACTION_SYSTEM_UPDATE_SETTINGS) }, modifier = Modifier.fillMaxWidth()) { Text("OPEN SYSTEM UPDATE SETTINGS") }
+                            OutlinedButton(onClick = { openSetting("android.settings.SYSTEM_UPDATE_SETTINGS") }, modifier = Modifier.fillMaxWidth()) { Text("OPEN SYSTEM UPDATE SETTINGS") }
                             OutlinedButton(onClick = { openSetting(Settings.ACTION_INTERNAL_STORAGE_SETTINGS) }, modifier = Modifier.fillMaxWidth()) { Text("OPEN STORAGE SETTINGS") }
                             Text("No system settings or personal files have been changed.", color = Muted, fontSize = 12.sp)
                         }
