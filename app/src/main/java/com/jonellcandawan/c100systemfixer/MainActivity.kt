@@ -163,10 +163,8 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                             Text("MORE TOOLS", color = Yellow, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.8.sp)
-                            FeatureCard("Other Tools", "Battery, storage, temperature, network and device tools.") { page = "Other Tools" }
-                            FeatureCard("Developer Optimization", "Guided Android settings shortcuts.") { page = "Developer Optimization" }
-                            FeatureCard("Gaming Guide", "Safe gaming and Mobile Legends tips.") { page = "Gaming Guide" }
-                            FeatureCard("App Diagnostics", "Android app and battery management settings.") { page = "App Diagnostics" }
+                            FeatureCard("Developer Optimization", "Guided Android settings shortcuts.", Color(0xFF42A5F5)) { page = "Developer Optimization" }
+                            FeatureCard("Gaming Guide", "Safe gaming and Mobile Legends tips.", Color(0xFF4CAF50)) { page = "Gaming Guide" }
                             Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Text("C100 SYSTEM FIXER 2026", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                                 Text("Developed by Jonell Candawan", color = Yellow, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.4.sp)
@@ -349,6 +347,7 @@ class MainActivity : ComponentActivity() {
                             FeatureCard("Temperature Monitor", "Read battery sensor temperature when available.") { page = "Temperature Monitor" }
                             FeatureCard("Internet Status Test", "Check Android's active network status; not a Mbps speed test.") { page = "Internet Status Test" }
                             FeatureCard("App Manager", "Manage apps through Android settings.") { openSetting(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS); log("OPENED", "App Manager", "Opened app settings.") }
+                            FeatureCard("App Diagnostics", "Android app and battery management settings.") { page = "App Diagnostics" }
                             FeatureCard("Full Device Information", "View model, Android, battery, network and storage readings.") { page = "Full Device Information" }
                             FeatureCard("Hardware Test", "Open built-in settings for manual checks.") { page = "Hardware Test" }
                             FeatureCard("Performance History", "See recorded app actions.") { page = "Logs" }
@@ -499,12 +498,12 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@Composable private fun FeatureCard(title: String, detail: String, onClick: () -> Unit) {
+@Composable private fun FeatureCard(title: String, detail: String, accent: Color = Yellow, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.975f else 1f, label = "featureCardPress")
     Card(modifier = Modifier.fillMaxWidth().graphicsLayer { scaleX = scale; scaleY = scale }.clickable(interactionSource = interaction, indication = null, onClick = onClick), colors = CardDefaults.cardColors(containerColor = Panel)) {
-        Column(Modifier.padding(16.dp)) { Text(title, color = Yellow, fontWeight = FontWeight.Bold); Spacer(Modifier.height(4.dp)); Text(detail, color = Muted, fontSize = 12.sp) }
+        Column(Modifier.padding(16.dp)) { Text(title, color = accent, fontWeight = FontWeight.Bold); Spacer(Modifier.height(4.dp)); Text(detail, color = Muted, fontSize = 12.sp) }
     }
 }
 @Composable private fun ActionButton(label: String, onClick: () -> Unit) {
