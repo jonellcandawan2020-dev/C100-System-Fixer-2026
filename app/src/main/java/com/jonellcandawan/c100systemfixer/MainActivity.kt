@@ -33,6 +33,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private val Black = Color(0xFF101010)
 private val Panel = Color(0xFF1D1D1D)
@@ -56,6 +58,7 @@ class MainActivity : ComponentActivity() {
             var activityLabel by remember { mutableStateOf("SYSTEM READY") }
             var devEnabled by remember { mutableStateOf(developerOptionsEnabled()) }
             var devDialog by remember { mutableStateOf<String?>(null) }
+            var shizukuStatus by remember { mutableStateOf(ShizukuBridge.status()) }
             val scope = rememberCoroutineScope()
             val logs = remember {
                 mutableStateListOf<String>().apply {
@@ -103,19 +106,36 @@ class MainActivity : ComponentActivity() {
                 scope.launch {
                     busy = true
                     activityLabel = "STARTING OPTIMIZATION"
-                    log("RUNNING", "One-Click Optimization", "Starting safe cleanup...")
-                    delay(450)
+                    log("RUNNING", "One-Click Optimization", "Starting safe cleanup and authorized app management...")
+                    delay(350)
                     activityLabel = "CHECKING APP CACHE"
                     log("RUNNING", "Cache Check", "Checking this app's temporary cache...")
-                    delay(450)
-                    val removed = clearOwnCache()
-                    log("SUCCESS", "Cache Cleanup", "Removed " + fmt(removed) + " from this app's temporary cache only.")
-                    log("INFO", "App Closing", "Android does not allow ordinary apps to force-stop other apps. Safe cache cleanup completed for C100 System Fixer only.")
-                    activityLabel = "REFRESHING STATUS"
                     delay(350)
+                    val removed = clearOwnCache()
+                    log("SUCCESS", "Cache Cleanup", "Removed " + fmt(removed) + " from C100 System Fixer's temporary cache.")
+                    if (ShizukuBridge.isConnected()) {
+                        activityLabel = "STOPPING SELECTED BACKGROUND APPS"
+                        val commandResult = withContext(Dispatchers.IO) { ShizukuBridge.forceStopSelectedApps() }
+                        if (commandResult.isNullOrBlank()) {
+                            log("FAILED", "Shizuku App Management", "No response from the authorized Shizuku service.")
+                        } else {
+                            commandResult.lines().filter { it.isNotBlank() }.forEach { line ->
+                                val parts = line.split("|", limit = 3)
+                                when (parts.firstOrNull()) {
+                                    "SUCCESS" -> log("SUCCESS", "Force Stop", (parts.getOrNull(1) ?: "App") + " • " + (parts.getOrNull(2) ?: "Command completed"))
+                                    "NOT_INSTALLED" -> log("INFO", "App Check", (parts.getOrNull(1) ?: "App") + " is not installed.")
+                                    else -> log("FAILED", "Force Stop", line)
+                                }
+                            }
+                        }
+                    } else {
+                        log("INFO", "Shizuku", "Not connected or not authorized. Only C100 System Fixer's own cache was cleared; connect Shizuku to enable app force-stop.")
+                    }
+                    activityLabel = "REFRESHING STATUS"
+                    delay(300)
                     used = storageUsed(); free = storageFree(); battery = batteryPercent(); network = networkStatus()
                     log("SUCCESS", "Status Refresh", "Battery, network and app storage readings refreshed.")
-                    result = "Safe cleanup completed. Android does not permit this app to force-stop other apps."
+                    result = if (ShizukuBridge.isConnected()) "Optimization finished. See logs for each app force-stop result." else "Safe cache cleanup finished. Connect and authorize Shizuku to force-stop selected apps."
                     log("SUCCESS", "One-Click Optimization", "Process completed.")
                     activityLabel = "OPTIMIZATION COMPLETE"
                     busy = false
@@ -142,6 +162,10 @@ class MainActivity : ComponentActivity() {
                             Button(onClick = { runOptimization() }, enabled = !busy, modifier = Modifier.fillMaxWidth().height(62.dp), colors = ButtonDefaults.buttonColors(containerColor = Yellow, contentColor = Black, disabledContainerColor = Color(0xFF8A7600))) {
                                 Text("⚡  ONE-CLICK OPTIMIZATION", fontWeight = FontWeight.Black, fontSize = 15.sp)
                             }
+                            OutlinedButton(onClick = { ShizukuBridge.connect(this@MainActivity) { shizukuStatus = it } }, modifier = Modifier.fillMaxWidth().height(42.dp)) {
+                                Text(if (ShizukuBridge.isConnected()) "SHIZUKU CONNECTED" else "CONNECT / AUTHORIZE SHIZUKU", fontWeight = FontWeight.Bold)
+                            }
+                            Text(shizukuStatus, color = if (ShizukuBridge.isConnected()) Color(0xFF78D68B) else Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             OutlinedButton(onClick = { runSmartScan() }, enabled = !busy, modifier = Modifier.fillMaxWidth().height(48.dp)) {
                                 Text("SMART SCAN", fontWeight = FontWeight.Bold)
                             }
@@ -186,9 +210,10 @@ class MainActivity : ComponentActivity() {
                         }
                         "One-Click Optimization" -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text("One-Click Optimization", color = Yellow, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                            InfoCard("Safe action", "This clears only C100 System Fixer's own temporary cache. Android does not allow ordinary apps to force-stop other apps.")
-                            InfoCard("Android limitation", "Closing Facebook, YouTube and other apps from another app requires privileged system access. This build will not claim those apps were closed unless Android confirms a supported action.")
-                            AnimatedActionButton("START SAFE OPTIMIZATION", onClick = { runOptimization() })
+                            InfoCard("Shizuku connection", shizukuStatus)
+                            ActionButton("CONNECT / AUTHORIZE SHIZUKU") { ShizukuBridge.connect(this@MainActivity) { shizukuStatus = it } }
+                            InfoCard("What One-Click can stop", "With Shizuku authorized, the optimizer attempts to force-stop Facebook, YouTube, Messenger, Instagram, TikTok and Chrome when installed. C100 System Fixer stays open. This does not clear Android's Recents screen.")
+                            AnimatedActionButton("START ONE-CLICK OPTIMIZATION", onClick = { runOptimization() })
                             InfoCard("Latest result", result)
                             ActionButton("VIEW OPTIMIZATION LOGS") { page = "Logs" }
                         }
