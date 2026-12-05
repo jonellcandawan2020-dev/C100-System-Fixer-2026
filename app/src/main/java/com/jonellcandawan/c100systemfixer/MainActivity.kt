@@ -95,6 +95,7 @@ class MainActivity : ComponentActivity() {
             var network by remember { mutableStateOf(networkStatus()) }
             var result by remember { mutableStateOf("Ready. Run Smart Scan or One-Click Optimization.") }
             var busy by remember { mutableStateOf(false) }
+            var optimizationProgress by remember { mutableIntStateOf(0) }
             var activityLabel by remember { mutableStateOf("SYSTEM READY") }
             var devEnabled by remember { mutableStateOf(developerOptionsEnabled()) }
             var devDialog by remember { mutableStateOf<String?>(null) }
@@ -145,16 +146,21 @@ class MainActivity : ComponentActivity() {
                 if (busy) return
                 scope.launch {
                     busy = true
+                    optimizationProgress = 0
                     activityLabel = "STARTING OPTIMIZATION"
                     log("RUNNING", "One-Click Optimization", "Starting safe cleanup and authorized app management...")
                     delay(350)
+                    optimizationProgress = 10
                     activityLabel = "CHECKING APP CACHE"
                     log("RUNNING", "Cache Check", "Checking this app's temporary cache...")
                     delay(350)
+                    optimizationProgress = 35
                     val removed = clearOwnCache()
+                    optimizationProgress = 50
                     log("SUCCESS", "Cache Cleanup", "Removed " + fmt(removed) + " from C100 System Fixer's temporary cache.")
                     if (ShizukuBridge.isConnected()) {
                         activityLabel = "STOPPING SELECTED BACKGROUND APPS"
+                        optimizationProgress = 60
                         val commandResult = withContext(Dispatchers.IO) { ShizukuBridge.forceStopSelectedApps() }
                         if (commandResult.isNullOrBlank()) {
                             log("FAILED", "Shizuku App Management", "No response from the authorized Shizuku service.")
@@ -171,12 +177,14 @@ class MainActivity : ComponentActivity() {
                     } else {
                         log("INFO", "Shizuku", "Not connected or not authorized. Only C100 System Fixer's own cache was cleared; connect Shizuku to enable app force-stop.")
                     }
-                    activityLabel = "REFRESHING STATUS"
+                    activityLabel = "REFRESHING DEVICE STATUS"
+                    optimizationProgress = 85
                     delay(300)
                     used = storageUsed(); free = storageFree(); battery = batteryPercent(); network = networkStatus()
                     log("SUCCESS", "Status Refresh", "Battery, network and app storage readings refreshed.")
                     result = if (ShizukuBridge.isConnected()) "Optimization finished. See logs for each app force-stop result." else "Safe cache cleanup finished. Connect and authorize Shizuku to force-stop selected apps."
                     log("SUCCESS", "One-Click Optimization", "Process completed.")
+                    optimizationProgress = 100
                     activityLabel = "OPTIMIZATION COMPLETE"
                     busy = false
                 }
@@ -222,15 +230,22 @@ class MainActivity : ComponentActivity() {
                                 Text("SMART SCAN", fontWeight = FontWeight.Bold)
                             }
                             if (busy) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth().background(Panel, androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).padding(12.dp)) {
-                                    CircularProgressIndicator(modifier = Modifier.size(22.dp), color = Yellow, strokeWidth = 2.dp)
-                                    Column {
-                                        Text(activityLabel, color = Yellow, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                        Text("Please wait while the checks run...", color = Muted, fontSize = 10.sp)
+                                Column(Modifier.fillMaxWidth().background(Panel, androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                                        Text(activityLabel, color = Yellow, fontSize = 13.sp, fontWeight = FontWeight.Black)
+                                        Text("$optimizationProgress%", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
                                     }
+                                    LinearProgressIndicator(progress = { optimizationProgress / 100f }, modifier = Modifier.fillMaxWidth().height(9.dp), color = Yellow, trackColor = Color(0xFF454545))
+                                    Text("Optimization is running. Please keep the app open.", color = Muted, fontSize = 11.sp)
+                                }
+                            } else if (activityLabel == "OPTIMIZATION COMPLETE") {
+                                Column(Modifier.fillMaxWidth().background(Panel, androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).border(2.dp, Color(0xFF78D68B), androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Text("100%", color = Color(0xFF78D68B), fontSize = 42.sp, fontWeight = FontWeight.Black)
+                                    Text("COMPLETED", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
+                                    Text("Optimization process finished. Check the activity log for actual results.", color = Muted, fontSize = 11.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                                 }
                             } else {
-                                Text(activityLabel, color = Yellow, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Text(activityLabel, color = Yellow, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             }
                             Text("LIVE ACTIVITY LOG", color = Yellow, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.3.sp)
                             Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
