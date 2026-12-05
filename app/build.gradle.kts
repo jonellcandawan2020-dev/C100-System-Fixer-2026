@@ -6,7 +6,7 @@ plugins {
 android {
     namespace = "com.jonellcandawan.c100systemfixer"
     compileSdk = 36
-    defaultConfig {
+    compileOptions {\n        sourceCompatibility = JavaVersion.VERSION_17\n        targetCompatibility = JavaVersion.VERSION_17\n    }\n    kotlinOptions { jvmTarget = "17" }\n    defaultConfig {
         applicationId = "com.jonellcandawan.c100systemfixer"
         minSdk = 26
         targetSdk = 35
