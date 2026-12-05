@@ -23,6 +23,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.text.font.FontWeight
@@ -188,8 +191,8 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                             Text("MORE TOOLS", color = Yellow, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.8.sp)
-                            FeatureCard("Developer Optimization", "Guided Android settings shortcuts.", Color(0xFF42A5F5)) { page = "Developer Optimization" }
-                            FeatureCard("Gaming Guide", "Safe gaming and Mobile Legends tips.", Color(0xFF4CAF50)) { page = "Gaming Guide" }
+                            FeatureCard("Developer Optimization", "Guided Android settings shortcuts.", Color(0xFF42A5F5), listOf(Color(0xFF1976D2), Color(0xFF42A5F5))) { page = "Developer Optimization" }
+                            FeatureCard("Gaming Guide", "Safe gaming and Mobile Legends tips.", Color(0xFF4CAF50), listOf(Color(0xFF2E7D32), Color(0xFF66BB6A))) { page = "Gaming Guide" }
                             Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Text("C100 SYSTEM FIXER 2026", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
                                 Text("Developed by Jonell Candawan", color = Yellow, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.4.sp)
@@ -524,12 +527,36 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@Composable private fun FeatureCard(title: String, detail: String, accent: Color = Yellow, onClick: () -> Unit) {
+@Composable private fun FeatureCard(
+    title: String,
+    detail: String,
+    accent: Color = Yellow,
+    gradientColors: List<Color>? = null,
+    onClick: () -> Unit
+) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.975f else 1f, label = "featureCardPress")
-    Card(modifier = Modifier.fillMaxWidth().graphicsLayer { scaleX = scale; scaleY = scale }.clickable(interactionSource = interaction, indication = null, onClick = onClick), colors = CardDefaults.cardColors(containerColor = Panel)) {
-        Column(Modifier.padding(16.dp)) { Text(title, color = accent, fontWeight = FontWeight.Bold); Spacer(Modifier.height(4.dp)); Text(detail, color = Muted, fontSize = 12.sp) }
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
+    val cardModifier = Modifier
+        .fillMaxWidth()
+        .graphicsLayer { scaleX = scale; scaleY = scale }
+        .clip(shape)
+        .then(
+            if (gradientColors != null) {
+                Modifier.background(Brush.linearGradient(gradientColors))
+                    .border(1.dp, Color.White.copy(alpha = 0.22f), shape)
+            } else {
+                Modifier.background(Panel, shape)
+            }
+        )
+        .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+    Box(modifier = cardModifier) {
+        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+            Text(title, color = if (gradientColors != null) Color.White else accent, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Spacer(Modifier.height(5.dp))
+            Text(detail, color = if (gradientColors != null) Color.White.copy(alpha = 0.9f) else Muted, fontSize = 12.sp)
+        }
     }
 }
 @Composable private fun ActionButton(label: String, onClick: () -> Unit) {
