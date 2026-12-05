@@ -16,6 +16,8 @@ import android.os.StatFs
 import android.provider.Settings
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.hardware.Sensor
+import android.hardware.SensorManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
@@ -136,76 +138,133 @@ class MainActivity : ComponentActivity() {
                     optimizationProgress = 1
                     optimizationReport = ""
                     activityLabel = "SMART SCAN INITIALIZING"
-                    log("RUNNING", "Smart Scan", "Preparing device health scan...")
+                    log("RUNNING", "Smart Scan", "Preparing expanded device diagnostics...")
                     delay(2000)
 
                     var goodCount = 0
                     var badCount = 0
-                    fun recordCheck(name: String, good: Boolean) {
-                        if (good) {
-                            goodCount++
-                            log("SUCCESS", name, "GOOD")
-                        } else {
-                            badCount++
-                            log("FAILED", name, "BAD")
+                    var unknownCount = 0
+                    fun recordCheck(name: String, state: String, detail: String) {
+                        when (state) {
+                            "GOOD" -> { goodCount++; log("SUCCESS", name, "GOOD • " + detail) }
+                            "BAD" -> { badCount++; log("FAILED", name, "BAD • " + detail) }
+                            else -> { unknownCount++; log("UNKNOWN", name, "UNKNOWN • " + detail) }
                         }
                     }
 
                     activityLabel = "CHECKING DEVICE"
-                    optimizationProgress = 12
+                    optimizationProgress = 8
                     val deviceReady = Build.MANUFACTURER.isNotBlank() && Build.MODEL.isNotBlank() && Build.VERSION.RELEASE.isNotBlank()
-                    recordCheck("Device Check", deviceReady)
-                    delay(300)
+                    recordCheck("Device Check", if (deviceReady) "GOOD" else "UNKNOWN",
+                        if (deviceReady) Build.MANUFACTURER + " " + Build.MODEL + " • Android " + Build.VERSION.RELEASE else "Device details unavailable")
+                    delay(250)
 
-                    activityLabel = "CHECKING STORAGE"
-                    optimizationProgress = 25
-                    val stat = StatFs(Environment.getDataDirectory().absolutePath)
-                    val totalStorage = stat.totalBytes.coerceAtLeast(1L)
-                    val availableStorage = stat.availableBytes.coerceAtLeast(0L)
-                    val freePercent = availableStorage.toDouble() / totalStorage.toDouble()
-                    used = (totalStorage - availableStorage).coerceAtLeast(0L)
-                    free = availableStorage
-                    recordCheck("Storage Check", freePercent >= 0.10)
-                    delay(300)
+                    activityLabel = "ANALYZING STORAGE"
+                    optimizationProgress = 20
+                    try {
+                        val stat = StatFs(Environment.getDataDirectory().absolutePath)
+                        val totalStorage = stat.totalBytes
+                        val availableStorage = stat.availableBytes.coerceAtLeast(0L)
+                        val freePercent = if (totalStorage > 0L) availableStorage.toDouble() / totalStorage.toDouble() else -1.0
+                        used = (totalStorage - availableStorage).coerceAtLeast(0L)
+                        free = availableStorage
+                        val storageState = when { freePercent < 0 -> "UNKNOWN"; freePercent < 0.10 -> "BAD"; else -> "GOOD" }
+                        recordCheck("Storage Check", storageState,
+                            String.format(Locale.US, "%.1f%% free • %s available", freePercent * 100.0, fmt(availableStorage)))
+                    } catch (_: Exception) {
+                        recordCheck("Storage Check", "UNKNOWN", "Storage information unavailable")
+                    }
+                    delay(250)
 
                     activityLabel = "CHECKING RAM"
-                    optimizationProgress = 40
-                    val memoryManager = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-                    val memoryInfo = ActivityManager.MemoryInfo()
-                    memoryManager.getMemoryInfo(memoryInfo)
-                    val ramPercent = if (memoryInfo.totalMem > 0L) memoryInfo.availMem.toDouble() / memoryInfo.totalMem.toDouble() else 0.0
-                    recordCheck("RAM Check", ramPercent >= 0.10)
-                    delay(300)
+                    optimizationProgress = 32
+                    try {
+                        val memoryManager = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+                        val memoryInfo = ActivityManager.MemoryInfo()
+                        memoryManager.getMemoryInfo(memoryInfo)
+                        val ramPercent = if (memoryInfo.totalMem > 0L) memoryInfo.availMem.toDouble() / memoryInfo.totalMem.toDouble() else -1.0
+                        val ramState = when { ramPercent < 0 -> "UNKNOWN"; ramPercent < 0.10 -> "BAD"; else -> "GOOD" }
+                        recordCheck("RAM Check", ramState,
+                            if (ramPercent >= 0) String.format(Locale.US, "%.1f%% available • %s free", ramPercent * 100.0, fmt(memoryInfo.availMem)) else "RAM reading unavailable")
+                    } catch (_: Exception) {
+                        recordCheck("RAM Check", "UNKNOWN", "RAM information unavailable")
+                    }
+                    delay(250)
 
                     activityLabel = "CHECKING BATTERY"
-                    optimizationProgress = 55
+                    optimizationProgress = 44
                     battery = batteryPercent()
                     val temperature = batteryTemperature()
-                    val batteryGood = battery >= 15 && (temperature == null || temperature < 45f)
-                    recordCheck("Battery Check", batteryGood)
-                    delay(300)
+                    val batteryState = when {
+                        battery < 0 -> "UNKNOWN"
+                        battery < 15 || (temperature != null && temperature >= 45f) -> "BAD"
+                        else -> "GOOD"
+                    }
+                    recordCheck("Battery Check", batteryState,
+                        (if (battery >= 0) battery.toString() + "% charge" else "Charge level unavailable") +
+                            (temperature?.let { " • " + String.format(Locale.US, "%.1f°C", it) } ?: " • Temperature unavailable"))
+                    delay(250)
 
-                    activityLabel = "CHECKING NETWORK"
-                    optimizationProgress = 70
-                    network = networkStatus()
-                    val connectivity = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-                    val activeNetwork = connectivity.activeNetwork
-                    val capabilities = activeNetwork?.let { connectivity.getNetworkCapabilities(it) }
-                    val internetGood = capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true &&
-                        capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
-                    recordCheck("Network Check", internetGood)
-                    delay(300)
+                    activityLabel = "TESTING NETWORK"
+                    optimizationProgress = 56
+                    try {
+                        network = networkStatus()
+                        val connectivity = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+                        val activeNetwork = connectivity.activeNetwork
+                        val capabilities = activeNetwork?.let { connectivity.getNetworkCapabilities(it) }
+                        val hasInternet = capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+                        val validated = capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+                        val networkState = when { capabilities == null -> "BAD"; !hasInternet || !validated -> "BAD"; else -> "GOOD" }
+                        recordCheck("Network Check", networkState, network)
+                    } catch (_: Exception) {
+                        recordCheck("Network Check", "UNKNOWN", "Network status unavailable")
+                    }
+                    delay(250)
 
-                    activityLabel = "CHECKING SYSTEM"
-                    optimizationProgress = 85
-                    val systemGood = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && Build.VERSION.RELEASE.isNotBlank()
-                    recordCheck("System Check", systemGood)
-                    delay(300)
+                    activityLabel = "DIAGNOSING INSTALLED APPS"
+                    optimizationProgress = 68
+                    try {
+                        val installedCount = packageManager.getInstalledApplications(0).size
+                        recordCheck("App Diagnostic", if (installedCount > 0) "GOOD" else "UNKNOWN",
+                            if (installedCount > 0) installedCount.toString() + " visible installed apps detected • app permission risks are not inferred" else "Installed app list unavailable")
+                    } catch (_: Exception) {
+                        recordCheck("App Diagnostic", "UNKNOWN", "Android did not provide the installed app list")
+                    }
+                    delay(250)
+
+                    activityLabel = "CHECKING SECURITY SETTINGS"
+                    optimizationProgress = 80
+                    try {
+                        val adbEnabled = Settings.Global.getInt(contentResolver, Settings.Global.ADB_ENABLED, 0) == 1
+                        val developerEnabled = developerOptionsEnabled()
+                        val shizukuConnected = ShizukuBridge.isConnected()
+                        val securityState = if (adbEnabled) "BAD" else "GOOD"
+                        recordCheck("Security Check", securityState,
+                            "USB debugging " + (if (adbEnabled) "enabled" else "disabled") +
+                                " • Developer options " + (if (developerEnabled) "on" else "off") +
+                                " • Shizuku " + (if (shizukuConnected) "connected" else "not connected"))
+                    } catch (_: Exception) {
+                        recordCheck("Security Check", "UNKNOWN", "Security settings could not be read")
+                    }
+                    delay(250)
+
+                    activityLabel = "TESTING HARDWARE SENSORS"
+                    optimizationProgress = 91
+                    try {
+                        val sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
+                        val sensors = sensorManager.getSensorList(Sensor.TYPE_ALL)
+                        val sensorNames = sensors.mapNotNull { it.name }.distinct()
+                        recordCheck("Sensor Check", if (sensors.isNotEmpty()) "GOOD" else "UNKNOWN",
+                            if (sensors.isNotEmpty()) sensorNames.size.toString() + " sensor types detected" else "No sensor information returned")
+                    } catch (_: Exception) {
+                        recordCheck("Sensor Check", "UNKNOWN", "Sensor information unavailable")
+                    }
+                    delay(250)
 
                     optimizationProgress = 100
-                    optimizationReport = "GOOD: $goodCount  •  BAD: $badCount"
-                    result = "Smart Scan finished. Review the simple GOOD/BAD results in the activity log."
-                    log("SUCCESS", "Smart Scan", "100% SUCCESS • $goodCount GOOD • $badCount BAD")
+                    optimizationReport = "GOOD: " + goodCount + "  •  BAD: " + badCount + "  •  UNKNOWN: " + unknownCount
+                    result = "Smart Scan finished. Review the GOOD/BAD/UNKNOWN diagnostic results in the activity log."
+                    log("SUCCESS", "Smart Scan", "100% SUCCESS • " + goodCount + " GOOD • " + badCount + " BAD • " + unknownCount + " UNKNOWN")
                     activityLabel = "SMART SCAN COMPLETE"
                     busy = false
                 }
