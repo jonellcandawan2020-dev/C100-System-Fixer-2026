@@ -6,10 +6,6 @@ import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
 import android.os.StatFs
-import android.content.pm.PackageManager
-import rikka.shizuku.Shizuku
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import android.provider.Settings
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -114,19 +110,12 @@ class MainActivity : ComponentActivity() {
                     delay(450)
                     val removed = clearOwnCache()
                     log("SUCCESS", "Cache Cleanup", "Removed " + fmt(removed) + " from this app's temporary cache only.")
-                    if (shizukuAuthorized()) {
-                        activityLabel = "CLOSING SELECTED BACKGROUND APPS"
-                        val closed = withContext(Dispatchers.IO) { forceStopSelectedApps() }
-                        if (closed.isNotEmpty()) closed.forEach { log("SUCCESS", "App Closed", it + " was sent a force-stop request through Shizuku.") }
-                        else log("INFO", "App Closing", "No supported target apps were found or Android did not confirm a stop.")
-                    } else {
-                        log("INFO", "App Closing Skipped", "Shizuku is not connected and authorized. Safe cache cleanup still completed.")
-                    }
+                    log("INFO", "App Closing", "Android does not allow ordinary apps to force-stop other apps. Safe cache cleanup completed for C100 System Fixer only.")
                     activityLabel = "REFRESHING STATUS"
                     delay(350)
                     used = storageUsed(); free = storageFree(); battery = batteryPercent(); network = networkStatus()
                     log("SUCCESS", "Status Refresh", "Battery, network and app storage readings refreshed.")
-                    result = if (shizukuAuthorized()) "Optimization completed. Selected supported apps were sent force-stop requests; check the log." else "Safe cleanup completed. Connect Shizuku to enable optional app closing."
+                    result = "Safe cleanup completed. Android does not permit this app to force-stop other apps."
                     log("SUCCESS", "One-Click Optimization", "Process completed.")
                     activityLabel = "OPTIMIZATION COMPLETE"
                     busy = false
@@ -197,17 +186,8 @@ class MainActivity : ComponentActivity() {
                         }
                         "One-Click Optimization" -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text("One-Click Optimization", color = Yellow, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                            InfoCard("Safe action", "This clears only C100 System Fixer's own temporary cache. Optional app closing requires Shizuku and its permission.")
-                            InfoCard("Shizuku status", if (shizukuAuthorized()) "CONNECTED • permission granted" else "NOT READY • install/start Shizuku and grant C100 System Fixer permission")
-                            ActionButton("SET UP / CONNECT SHIZUKU") {
-                                try {
-                                    if (!Shizuku.pingBinder()) openUrl("https://shizuku.rikka.app/download/")
-                                    else if (Shizuku.isPreV11()) log("FAILED", "Shizuku", "This Shizuku server version is too old.")
-                                    else if (Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) Shizuku.requestPermission(1001)
-                                    else log("SUCCESS", "Shizuku", "Permission is already granted.")
-                                } catch (_: Exception) { openUrl("https://shizuku.rikka.app/download/") }
-                            }
-                            InfoCard("Android limitation", "Ordinary apps cannot force-stop other apps, clear their private data, boost physical RAM or silently change protected system settings.")
+                            InfoCard("Safe action", "This clears only C100 System Fixer's own temporary cache. Android does not allow ordinary apps to force-stop other apps.")
+                            InfoCard("Android limitation", "Closing Facebook, YouTube and other apps from another app requires privileged system access. This build will not claim those apps were closed unless Android confirms a supported action.")
                             AnimatedActionButton("START SAFE OPTIMIZATION", onClick = { runOptimization() })
                             InfoCard("Latest result", result)
                             ActionButton("VIEW OPTIMIZATION LOGS") { page = "Logs" }
@@ -434,35 +414,6 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-    }
-
-    private fun shizukuAuthorized(): Boolean {
-        return try {
-            Shizuku.pingBinder() && !Shizuku.isPreV11() &&
-                Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
-        } catch (_: Exception) { false }
-    }
-
-    @Suppress("DEPRECATION")
-    private fun forceStopSelectedApps(): List<String> {
-        val targets = listOf(
-            "com.facebook.katana" to "Facebook",
-            "com.google.android.youtube" to "YouTube",
-            "com.android.chrome" to "Chrome",
-            "com.facebook.orca" to "Messenger",
-            "com.instagram.android" to "Instagram",
-            "com.zhiliaoapp.musically" to "TikTok"
-        )
-        val stopped = mutableListOf<String>()
-        for ((pkg, label) in targets) {
-            try {
-                packageManager.getPackageInfo(pkg, 0)
-                val process = Shizuku.newProcess(arrayOf("sh", "-c", "am force-stop $pkg"), null, null)
-                val exitCode = process.waitFor()
-                if (exitCode == 0) stopped.add(label)
-            } catch (_: Exception) { }
-        }
-        return stopped
     }
 
     private fun developerOptionsEnabled(): Boolean {
