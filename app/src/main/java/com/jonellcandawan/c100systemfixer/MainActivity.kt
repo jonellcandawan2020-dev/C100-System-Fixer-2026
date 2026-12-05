@@ -18,6 +18,7 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
 import androidx.compose.ui.res.painterResource
@@ -38,6 +39,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -236,6 +241,14 @@ class MainActivity : ComponentActivity() {
                     busy = false
                 }
             }
+            val pulseTransition = rememberInfiniteTransition(label = "optimizationPulse")
+            val optimizationPulse by pulseTransition.animateFloat(
+                initialValue = 1f,
+                targetValue = 1.045f,
+                animationSpec = infiniteRepeatable(animation = tween(850), repeatMode = RepeatMode.Reverse),
+                label = "optimizationButtonPulse"
+            )
+            BackHandler(enabled = page != "Home") { page = "Home" }
             MaterialTheme(colorScheme = darkColorScheme(primary = Yellow, onPrimary = Black, background = Black, surface = Panel, onSurface = Color.White)) {
                 if (showBrandIntro) {
                     Box(Modifier.fillMaxSize().background(Black), contentAlignment = Alignment.Center) {
@@ -256,16 +269,16 @@ class MainActivity : ComponentActivity() {
                 } else {
                 Column(Modifier.fillMaxSize().background(Black).statusBarsPadding()) {
                     Row(Modifier.fillMaxWidth().background(Panel).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("C100", color = Black, fontWeight = FontWeight.Black, modifier = Modifier.background(Yellow).padding(10.dp))
+                        Image(painter = painterResource(id = R.mipmap.ic_launcher), contentDescription = "C100 System Fixer app icon", modifier = Modifier.size(42.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp)), contentScale = ContentScale.Crop)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) { Text("SYSTEM FIXER", color = Yellow, fontWeight = FontWeight.Black, letterSpacing = 2.sp); Text("REALME C100 4G • 2026", color = Muted, fontSize = 10.sp) }
-                        Text("⚙", color = Yellow, fontSize = 27.sp, modifier = Modifier.clickable { page = "Settings" }.padding(6.dp))
+                        Text("⚙", color = Yellow, fontSize = 27.sp, modifier = Modifier.clickable { page = if (page == "Settings") "Home" else "Settings" }.padding(6.dp))
                     }
                     when (page) {
                         "Home" -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text("QUICK ACTIONS", color = Yellow, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.8.sp)
-                            Button(onClick = { runOptimization() }, enabled = !busy, modifier = Modifier.fillMaxWidth().height(62.dp), colors = ButtonDefaults.buttonColors(containerColor = Yellow, contentColor = Black, disabledContainerColor = Color(0xFF8A7600))) {
-                                Text("⚡  ONE-CLICK OPTIMIZATION", fontWeight = FontWeight.Black, fontSize = 15.sp)
+                            Button(onClick = { runOptimization() }, enabled = !busy, modifier = Modifier.fillMaxWidth().height(68.dp).graphicsLayer { scaleX = if (busy) 1f else optimizationPulse; scaleY = if (busy) 1f else optimizationPulse }.border(2.dp, Color.White, androidx.compose.foundation.shape.RoundedCornerShape(16.dp)), shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp), elevation = ButtonDefaults.buttonElevation(defaultElevation = 12.dp, pressedElevation = 3.dp), colors = ButtonDefaults.buttonColors(containerColor = Yellow, contentColor = Black, disabledContainerColor = Color(0xFF8A7600))) {
+                                Text("⚡  ONE-CLICK OPTIMIZATION", fontWeight = FontWeight.Black, fontSize = 16.sp, letterSpacing = 0.4.sp)
                             }
                             OutlinedButton(onClick = { downloadShizuku() }, modifier = Modifier.fillMaxWidth().height(48.dp)) {
                                 Text("⬇  DOWNLOAD SHIZUKU APK", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
