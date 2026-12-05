@@ -194,7 +194,7 @@ class MainActivity : ComponentActivity() {
                             ActionButton("VIEW OPTIMIZATION LOGS") { page = "Logs" }
                         }
                         "Developer Optimization" -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text("Developer Optimization", color = Yellow, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                            Text("Developer Optimization", color = Yellow, fontSize = 25.sp, fontWeight = FontWeight.Black, letterSpacing = 0.3.sp)
                             Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
                                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Text("DEVELOPER OPTIONS STATUS", color = Yellow, fontWeight = FontWeight.ExtraBold)
@@ -214,48 +214,114 @@ class MainActivity : ComponentActivity() {
                             if (devDialog != null) {
                                 val dialogTitle = devDialog!!
                                 val blocked = !devEnabled
+                                val animationDetail = dialogTitle.startsWith("Animation Scale|")
+                                val processDetail = dialogTitle.startsWith("Background Process Limit|")
+                                val chosenValue = dialogTitle.substringAfter("|", "")
                                 AlertDialog(
                                     onDismissRequest = { devDialog = null },
-                                    title = { Text(if (blocked) "Enable Developer Options first" else dialogTitle, color = Yellow, fontWeight = FontWeight.Bold) },
+                                    title = {
+                                        Text(
+                                            when {
+                                                blocked -> "Enable Developer Options"
+                                                animationDetail -> "Animation Scale • $chosenValue"
+                                                processDetail -> "Background Limit • $chosenValue"
+                                                else -> dialogTitle
+                                            },
+                                            color = Yellow, fontWeight = FontWeight.Black,
+                                            fontSize = 20.sp, letterSpacing = 0.2.sp
+                                        )
+                                    },
                                     text = {
-                                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Column(
+                                            Modifier.fillMaxWidth().heightIn(max = 430.dp).verticalScroll(rememberScrollState()),
+                                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
                                             if (blocked) {
-                                                Text("Developer Options is currently OFF. Open About Phone, tap Build Number or Version seven times, then return here and refresh the status.", color = Color.White)
-                                            } else when (dialogTitle) {
-                                                "Animation Scale" -> {
-                                                    Text("Select a target value. Android will open Developer Options so you can apply it to Window, Transition and Animator scales.", color = Color.White)
-                                                    listOf("Off (0x)", "0.5x", "1x (default)", "1.5x", "2x", "5x", "10x").forEach { choice ->
-                                                        TextButton(onClick = { devDialog = null; log("SELECTED", "Animation Scale", "Selected target $choice; Android setting must be applied manually."); openSetting(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS) }, modifier = Modifier.fillMaxWidth()) { Text(choice, color = Yellow) }
+                                                Text("Developer Options is currently OFF.", color = Color(0xFFFFB74D), fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                                Text("1. Open About Phone.\n2. Find Build Number or Version.\n3. Tap it seven times.\n4. Enter your screen lock if asked.\n5. Return here and refresh the status.", color = Color.White, fontSize = 14.sp, lineHeight = 21.sp)
+                                            } else when {
+                                                dialogTitle == "Animation Scale" -> {
+                                                    Text("Choose an animation speed. The green label marks the recommended everyday setting.", color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
+                                                    listOf("Off (0x)", "0.5x", "1x (Default)", "1.5x", "2x", "5x", "10x").forEach { choice ->
+                                                        val recommended = choice == "0.5x"
+                                                        Card(
+                                                            colors = CardDefaults.cardColors(containerColor = if (recommended) Color(0xFF183322) else Panel),
+                                                            modifier = Modifier.fillMaxWidth().clickable { devDialog = "Animation Scale|$choice" }
+                                                        ) {
+                                                            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                                Text(choice, color = if (recommended) Color(0xFF8BE6A0) else Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                                                if (recommended) Text("RECOMMENDED", color = Color(0xFF8BE6A0), fontSize = 9.sp, fontWeight = FontWeight.Black, letterSpacing = 0.5.sp)
+                                                                else Text("VIEW GUIDE  ›", color = Yellow, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                                            }
+                                                        }
+                                                    }
+                                                    Text("The same recommendation applies to Window, Transition and Animator Duration scales.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+                                                }
+                                                animationDetail -> {
+                                                    val recommended = chosenValue == "0.5x"
+                                                    if (recommended) Text("RECOMMENDED • A quicker feel while keeping animations visible.", color = Color(0xFF8BE6A0), fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
+                                                    else Text("This changes how quickly Android displays interface animations. It does not increase the phone's actual processing power.", color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
+                                                    Text("HOW TO APPLY", color = Yellow, fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                                                    Text("1. Tap OPEN SETTINGS below.\n2. Find Window animation scale.\n3. Choose $chosenValue.\n4. Repeat for Transition animation scale and Animator duration scale.", color = Color.White, fontSize = 14.sp, lineHeight = 21.sp)
+                                                    Text("Tip: 0.5x is a good balance for everyday use. Off removes animations; higher values make them slower.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                                                }
+                                                dialogTitle == "Background Process Limit" -> {
+                                                    Text("This controls how many background processes Android keeps. Standard is best for most users.", color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
+                                                    listOf("Standard limit", "At most 1 process", "At most 2 processes", "At most 3 processes", "At most 4 processes", "No background processes").forEach { choice ->
+                                                        val recommended = choice == "Standard limit"
+                                                        Card(
+                                                            colors = CardDefaults.cardColors(containerColor = if (recommended) Color(0xFF183322) else Panel),
+                                                            modifier = Modifier.fillMaxWidth().clickable { devDialog = "Background Process Limit|$choice" }
+                                                        ) {
+                                                            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                                Text(choice, color = if (recommended) Color(0xFF8BE6A0) else Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                                                if (recommended) Text("RECOMMENDED", color = Color(0xFF8BE6A0), fontSize = 9.sp, fontWeight = FontWeight.Black)
+                                                                else Text("VIEW GUIDE  ›", color = Yellow, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                                            }
+                                                        }
                                                     }
                                                 }
-                                                "Background Process Limit" -> {
-                                                    Text("Choose a target. Standard Limit is recommended for everyday use; restricting background apps can delay notifications.", color = Color.White)
-                                                    listOf("Standard limit (recommended)", "At most 1 process", "At most 2 processes", "At most 3 processes", "At most 4 processes", "No background processes").forEach { choice ->
-                                                        TextButton(onClick = { devDialog = null; log("SELECTED", "Background Process Limit", "Selected target $choice; apply manually in Android Developer Options."); openSetting(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS) }, modifier = Modifier.fillMaxWidth()) { Text(choice, color = Yellow) }
-                                                    }
+                                                processDetail -> {
+                                                    val recommended = chosenValue == "Standard limit"
+                                                    if (recommended) Text("RECOMMENDED • Keeps normal background behavior and helps notifications work as expected.", color = Color(0xFF8BE6A0), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                                    else Text("WARNING • Limiting background processes can close apps more often, interrupt background tasks and delay notifications.", color = Color(0xFFFFB74D), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                                    Text("HOW TO APPLY", color = Yellow, fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                                                    Text("1. Tap OPEN SETTINGS below.\n2. Find Background process limit.\n3. Select $chosenValue.\n4. Return to normal use and check whether your apps and notifications behave as expected.", color = Color.White, fontSize = 14.sp, lineHeight = 21.sp)
                                                 }
-                                                "USB Debugging" -> {
-                                                    Text("USB debugging allows a connected computer to issue developer commands. Enable it only when needed and approve only computers you trust.", color = Color.White)
+                                                dialogTitle == "USB Debugging" -> {
+                                                    Text("USB debugging lets a connected computer communicate with your phone using Android developer tools. Keep it OFF unless you have a specific trusted task.", color = Color.White, fontSize = 14.sp, lineHeight = 21.sp)
+                                                    Text("SECURITY TIP", color = Color(0xFFFFB74D), fontWeight = FontWeight.Black, fontSize = 12.sp)
+                                                    Text("Only authorize computers you trust. Never approve an unknown computer's debugging request.", color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
+                                                    Text("TUTORIAL: Open Developer Options → USB debugging. Turn it on only when needed, read the confirmation prompt, and turn it off again after use.", color = Color.White, fontSize = 13.sp, lineHeight = 20.sp)
                                                 }
                                                 else -> {
-                                                    Text("Force GPU rendering may be absent or behave differently on newer Android versions. Check the option in Android Developer Options and leave it at the default if unsure.", color = Color.White)
+                                                    Text("Force GPU rendering asks Android to use the GPU for 2D drawing in apps that do not normally use it. It is not a guaranteed performance or gaming boost.", color = Color.White, fontSize = 14.sp, lineHeight = 21.sp)
+                                                    Text("RECOMMENDATION", color = Color(0xFF8BE6A0), fontWeight = FontWeight.Black, fontSize = 12.sp)
+                                                    Text("Leave this OFF / at its default unless you are testing a specific app. It may increase power use or cause visual issues in some apps, and the option may be missing on newer Android versions.", color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
+                                                    Text("TUTORIAL: Open Developer Options → find Force GPU rendering (if available) → review the default state before changing anything.", color = Color.White, fontSize = 13.sp, lineHeight = 20.sp)
                                                 }
                                             }
                                         }
                                     },
                                     confirmButton = {
                                         TextButton(onClick = {
-                                            devDialog = null
                                             if (blocked) {
+                                                devDialog = null
                                                 openSetting(Settings.ACTION_DEVICE_INFO_SETTINGS)
                                                 log("OPENED", "About Phone", "Developer Options was disabled; opened About Phone for setup.")
                                             } else {
+                                                val action = when {
+                                                    animationDetail -> "Animation Scale • $chosenValue"
+                                                    processDetail -> "Background Process Limit • $chosenValue"
+                                                    else -> dialogTitle
+                                                }
+                                                devDialog = null
                                                 openSetting(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
-                                                log("OPENED", dialogTitle, "Opened Android Developer Options. Confirm or change the setting manually.")
+                                                log("OPENED", action, "Opened Android Developer Options. Follow the in-app tutorial and apply the setting manually.")
                                             }
-                                        }) { Text(if (blocked) "OPEN ABOUT PHONE" else "OPEN SETTINGS", color = Yellow) }
+                                        }) { Text(if (blocked) "OPEN ABOUT PHONE" else "OPEN SETTINGS", color = Yellow, fontWeight = FontWeight.Black) }
                                     },
-                                    dismissButton = { TextButton(onClick = { devDialog = null }) { Text("CANCEL", color = Muted) } },
+                                    dismissButton = { TextButton(onClick = { devDialog = null }) { Text("CLOSE", color = Muted) } },
                                     containerColor = Panel
                                 )
                             }
