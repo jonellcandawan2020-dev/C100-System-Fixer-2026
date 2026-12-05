@@ -19,6 +19,8 @@ import android.net.NetworkCapabilities
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.BackHandler
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
 import androidx.compose.ui.res.painterResource
@@ -275,7 +277,7 @@ class MainActivity : ComponentActivity() {
                         Column(Modifier.weight(1f)) { Text("SYSTEM FIXER", color = Yellow, fontWeight = FontWeight.Black, letterSpacing = 2.sp); Text("REALME C100 4G • 2026", color = Muted, fontSize = 10.sp) }
                         Text("⚙", color = Yellow, fontSize = 27.sp, modifier = Modifier.clickable { page = if (page == "Settings") "Home" else "Settings" }.padding(6.dp))
                     }
-                    when (page) {
+                    when (if (page == "Settings") "Home" else page) {
                         "Home" -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text("QUICK ACTIONS", color = Yellow, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.8.sp)
                             Button(onClick = { runOptimization() }, enabled = !busy, modifier = Modifier.fillMaxWidth().height(68.dp).graphicsLayer { scaleX = if (busy) 1f else optimizationPulse; scaleY = if (busy) 1f else optimizationPulse }.border(2.dp, Color.White, androidx.compose.foundation.shape.RoundedCornerShape(16.dp)), shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp), elevation = ButtonDefaults.buttonElevation(defaultElevation = 12.dp, pressedElevation = 3.dp), colors = ButtonDefaults.buttonColors(containerColor = Yellow, contentColor = Black, disabledContainerColor = Color(0xFF8A7600))) {
@@ -551,7 +553,25 @@ class MainActivity : ComponentActivity() {
                             logs.forEach { LogLine(it) }
                             if (logs.isNotEmpty()) ActionButton("CLEAR LOGS") { logs.clear(); prefs.edit().remove("logs").apply() }
                         }
-                        "Settings" -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        "Settings" -> { }
+
+                        else -> Column(Modifier.weight(1f).padding(16.dp)) { Text(page, color = Yellow, fontSize = 21.sp, fontWeight = FontWeight.Bold) }
+                    }
+                    NavigationBar(containerColor = Panel, modifier = Modifier.navigationBarsPadding()) {
+                        listOf("Home", "Other Tools", "Logs").forEach { item ->
+                            NavigationBarItem(selected = page == item, onClick = { page = item }, icon = { Text(when(item) { "Home" -> "⌂"; "Other Tools" -> "⚒"; else -> "≡" }) }, label = { Text(item, fontSize = 10.sp) })
+                        }
+                    }
+                }
+                if (page == "Settings") {
+                    Dialog(onDismissRequest = { page = "Home" }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+                        Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp).heightIn(max = 680.dp), shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)) {
+                            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Text("SETTINGS", color = Yellow, fontSize = 16.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp, modifier = Modifier.weight(1f))
+                                    Text("✕", color = Yellow, fontSize = 22.sp, modifier = Modifier.clickable { page = "Home" }.padding(6.dp))
+                                }
+
                             Text("SETTINGS", color = Yellow, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
                             Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
                                 Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -607,12 +627,7 @@ class MainActivity : ComponentActivity() {
                                     Text("C100 System Fixer is an independent utility and is not affiliated with or endorsed by realme. Features are limited by Android permissions and device compatibility. Some functions require Shizuku authorization. Results may vary, and no performance improvement is guaranteed. Use the app at your own discretion.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
                                 }
                             }
-                        }
-                        else -> Column(Modifier.weight(1f).padding(16.dp)) { Text(page, color = Yellow, fontSize = 21.sp, fontWeight = FontWeight.Bold) }
-                    }
-                    NavigationBar(containerColor = Panel, modifier = Modifier.navigationBarsPadding()) {
-                        listOf("Home", "Other Tools", "Logs").forEach { item ->
-                            NavigationBarItem(selected = page == item, onClick = { page = item }, icon = { Text(when(item) { "Home" -> "⌂"; "Other Tools" -> "⚒"; else -> "≡" }) }, label = { Text(item, fontSize = 10.sp) })
+                            }
                         }
                     }
                 }
@@ -706,7 +721,7 @@ class MainActivity : ComponentActivity() {
             Modifier.size(104.dp).background(Yellow, androidx.compose.foundation.shape.RoundedCornerShape(26.dp)),
             contentAlignment = Alignment.Center
         ) {
-            Text("C100", color = Black, fontSize = 30.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+            Image(painter = painterResource(id = R.mipmap.ic_launcher), contentDescription = "C100 System Fixer app icon", modifier = Modifier.fillMaxSize().clip(androidx.compose.foundation.shape.RoundedCornerShape(26.dp)), contentScale = ContentScale.Crop)
         }
         Spacer(Modifier.height(22.dp))
         Text("SYSTEM FIXER", color = Yellow, fontSize = 25.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
