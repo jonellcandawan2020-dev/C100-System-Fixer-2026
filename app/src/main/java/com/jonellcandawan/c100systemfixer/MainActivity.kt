@@ -130,25 +130,80 @@ class MainActivity : ComponentActivity() {
                 if (busy) return
                 scope.launch {
                     busy = true
-                    activityLabel = "SCANNING DEVICE"
-                    log("RUNNING", "Smart Scan", "Starting device overview scan...")
-                    delay(350)
-                    log("SUCCESS", "Device", Build.MANUFACTURER + " " + Build.MODEL + " • Android " + Build.VERSION.RELEASE)
+                    optimizationProgress = 1
+                    optimizationReport = ""
+                    activityLabel = "SMART SCAN INITIALIZING"
+                    log("RUNNING", "Smart Scan", "Preparing device health scan...")
+                    delay(2000)
+
+                    var goodCount = 0
+                    var badCount = 0
+                    fun recordCheck(name: String, good: Boolean) {
+                        if (good) {
+                            goodCount++
+                            log("SUCCESS", name, "GOOD")
+                        } else {
+                            badCount++
+                            log("FAILED", name, "BAD")
+                        }
+                    }
+
+                    activityLabel = "CHECKING DEVICE"
+                    optimizationProgress = 12
+                    val deviceReady = Build.MANUFACTURER.isNotBlank() && Build.MODEL.isNotBlank() && Build.VERSION.RELEASE.isNotBlank()
+                    recordCheck("Device Check", deviceReady)
+                    delay(300)
+
                     activityLabel = "CHECKING STORAGE"
-                    delay(350)
-                    used = storageUsed(); free = storageFree()
-                    log("SUCCESS", "Storage", fmt(used) + " used • " + fmt(free) + " free (app data volume)")
+                    optimizationProgress = 25
+                    val stat = StatFs(Environment.getDataDirectory().absolutePath)
+                    val totalStorage = stat.totalBytes.coerceAtLeast(1L)
+                    val availableStorage = stat.availableBytes.coerceAtLeast(0L)
+                    val freePercent = availableStorage.toDouble() / totalStorage.toDouble()
+                    used = (totalStorage - availableStorage).coerceAtLeast(0L)
+                    free = availableStorage
+                    recordCheck("Storage Check", freePercent >= 0.10)
+                    delay(300)
+
+                    activityLabel = "CHECKING RAM"
+                    optimizationProgress = 40
+                    val memoryManager = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+                    val memoryInfo = ActivityManager.MemoryInfo()
+                    memoryManager.getMemoryInfo(memoryInfo)
+                    val ramPercent = if (memoryInfo.totalMem > 0L) memoryInfo.availMem.toDouble() / memoryInfo.totalMem.toDouble() else 0.0
+                    recordCheck("RAM Check", ramPercent >= 0.10)
+                    delay(300)
+
                     activityLabel = "CHECKING BATTERY"
-                    delay(350)
+                    optimizationProgress = 55
                     battery = batteryPercent()
-                    log("SUCCESS", "Battery", battery.toString() + "%")
+                    val temperature = batteryTemperature()
+                    val batteryGood = battery >= 15 && (temperature == null || temperature < 45f)
+                    recordCheck("Battery Check", batteryGood)
+                    delay(300)
+
                     activityLabel = "CHECKING NETWORK"
-                    delay(350)
+                    optimizationProgress = 70
                     network = networkStatus()
-                    log("SUCCESS", "Network", network)
-                    result = "Smart Scan completed. See the log below for the overview."
-                    log("SUCCESS", "Smart Scan", "All available overview checks completed.")
-                    activityLabel = "SCAN COMPLETE"
+                    val connectivity = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+                    val activeNetwork = connectivity.activeNetwork
+                    val capabilities = activeNetwork?.let { connectivity.getNetworkCapabilities(it) }
+                    val internetGood = capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true &&
+                        capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                    recordCheck("Network Check", internetGood)
+                    delay(300)
+
+                    activityLabel = "CHECKING SYSTEM"
+                    optimizationProgress = 85
+                    val systemGood = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && Build.VERSION.RELEASE.isNotBlank()
+                    recordCheck("System Check", systemGood)
+                    delay(300)
+
+                    optimizationProgress = 100
+                    optimizationReport = "GOOD: $goodCount  •  BAD: $badCount"
+                    result = "Smart Scan finished. Review the simple GOOD/BAD results in the activity log."
+                    log("SUCCESS", "Smart Scan", "100% SUCCESS • $goodCount GOOD • $badCount BAD")
+                    activityLabel = "SMART SCAN COMPLETE"
                     busy = false
                 }
             }
@@ -300,13 +355,13 @@ class MainActivity : ComponentActivity() {
                                         Text("$optimizationProgress%", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
                                     }
                                     LinearProgressIndicator(progress = { optimizationProgress / 100f }, modifier = Modifier.fillMaxWidth().height(9.dp), color = Yellow, trackColor = Color(0xFF454545))
-                                    Text("Optimization is running. Please keep the app open.", color = Muted, fontSize = 11.sp)
+                                    Text(if (activityLabel.startsWith("SMART SCAN")) "Smart Scan is running. Please keep the app open." else "Optimization is running. Please keep the app open.", color = Muted, fontSize = 11.sp)
                                 }
-                            } else if (activityLabel == "OPTIMIZATION COMPLETE") {
+                            } else if (activityLabel == "OPTIMIZATION COMPLETE" || activityLabel == "SMART SCAN COMPLETE") {
                                 Column(Modifier.fillMaxWidth().background(Panel, androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).border(2.dp, Color(0xFF78D68B), androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                     Text("100%", color = Color(0xFF78D68B), fontSize = 42.sp, fontWeight = FontWeight.Black)
-                                    Text("COMPLETED", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
-                                    Text("Optimization process finished. Check the activity log for actual results.", color = Muted, fontSize = 11.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                    Text(if (activityLabel == "SMART SCAN COMPLETE") "SUCCESS" else "COMPLETED", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
+                                    Text(if (activityLabel == "SMART SCAN COMPLETE") "All health checks finished. See the LOG for GOOD/BAD results." else "Optimization process finished. Check the activity log for actual results.", color = Muted, fontSize = 11.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                                     if (optimizationReport.isNotBlank()) Text(optimizationReport, color = Yellow, fontSize = 12.sp, fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                                 }
                             } else {
