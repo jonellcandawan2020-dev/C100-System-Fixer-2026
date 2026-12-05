@@ -9,6 +9,7 @@ import android.os.Environment
 import android.net.Uri
 import android.widget.Toast
 import android.os.BatteryManager
+import android.app.ActivityManager
 import android.os.Build
 import android.os.Bundle
 import android.os.StatFs
@@ -97,6 +98,7 @@ class MainActivity : ComponentActivity() {
             var busy by remember { mutableStateOf(false) }
             var optimizationProgress by remember { mutableIntStateOf(0) }
             var activityLabel by remember { mutableStateOf("SYSTEM READY") }
+            var optimizationReport by remember { mutableStateOf("") }
             var devEnabled by remember { mutableStateOf(developerOptionsEnabled()) }
             var devDialog by remember { mutableStateOf<String?>(null) }
             var shizukuStatus by remember { mutableStateOf(ShizukuBridge.status()) }
@@ -147,20 +149,53 @@ class MainActivity : ComponentActivity() {
                 scope.launch {
                     busy = true
                     optimizationProgress = 0
-                    activityLabel = "STARTING OPTIMIZATION"
-                    log("RUNNING", "One-Click Optimization", "Starting safe cleanup and authorized app management...")
-                    delay(350)
+                    optimizationReport = ""
+                    val logStartCount = logs.size
+                    activityLabel = "INITIALIZING SYSTEM CHECK"
+                    log("RUNNING", "One-Click Optimization", "Starting device health checks and safe cleanup...")
+                    delay(250)
+
                     optimizationProgress = 10
-                    activityLabel = "CHECKING APP CACHE"
-                    log("RUNNING", "Cache Check", "Checking this app's temporary cache...")
-                    delay(350)
-                    optimizationProgress = 35
+                    activityLabel = "SCANNING DEVICE"
+                    log("RUNNING", "Device Scan", "Reading device model and Android version...")
+                    log("SUCCESS", "Device", Build.MANUFACTURER + " " + Build.MODEL + " • Android " + Build.VERSION.RELEASE)
+                    delay(250)
+
+                    optimizationProgress = 25
+                    activityLabel = "CHECKING BATTERY HEALTH"
+                    battery = batteryPercent()
+                    val temp = batteryTemperature()
+                    log("SUCCESS", "Battery Check", battery.toString() + "% • Temperature: " + (temp?.let { String.format(Locale.US, "%.1f°C", it) } ?: "Not available"))
+                    delay(250)
+
+                    optimizationProgress = 40
+                    activityLabel = "ANALYZING STORAGE"
+                    val storageInfo = deviceStorageSummary()
+                    used = storageUsed()
+                    free = storageFree()
+                    log("SUCCESS", "Storage Analyzer", storageInfo)
+                    delay(250)
+
+                    optimizationProgress = 55
+                    activityLabel = "CHECKING MEMORY"
+                    log("SUCCESS", "RAM Check", memorySummary())
+                    delay(250)
+
+                    optimizationProgress = 68
+                    activityLabel = "SCANNING TEMPORARY CACHE"
+                    log("RUNNING", "Cache Scanner", "Checking C100 System Fixer's own temporary cache only...")
+                    val cacheBefore = cacheDir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+                    log("SUCCESS", "Cache Scan", "Found " + fmt(cacheBefore) + " in this app's temporary cache.")
+                    delay(250)
+
+                    optimizationProgress = 78
+                    activityLabel = "CLEANING TEMPORARY CACHE"
                     val removed = clearOwnCache()
-                    optimizationProgress = 50
                     log("SUCCESS", "Cache Cleanup", "Removed " + fmt(removed) + " from C100 System Fixer's temporary cache.")
+
+                    optimizationProgress = 88
                     if (ShizukuBridge.isConnected()) {
-                        activityLabel = "STOPPING SELECTED BACKGROUND APPS"
-                        optimizationProgress = 60
+                        activityLabel = "OPTIMIZING BACKGROUND APPS"
                         val commandResult = withContext(Dispatchers.IO) { ShizukuBridge.forceStopSelectedApps() }
                         if (commandResult.isNullOrBlank()) {
                             log("FAILED", "Shizuku App Management", "No response from the authorized Shizuku service.")
@@ -175,15 +210,27 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     } else {
-                        log("INFO", "Shizuku", "Not connected or not authorized. Only C100 System Fixer's own cache was cleared; connect Shizuku to enable app force-stop.")
+                        activityLabel = "SHIZUKU NOT CONNECTED"
+                        log("INFO", "Shizuku", "Not connected or not authorized. Background app force-stop was skipped.")
                     }
-                    activityLabel = "REFRESHING DEVICE STATUS"
-                    optimizationProgress = 85
-                    delay(300)
-                    used = storageUsed(); free = storageFree(); battery = batteryPercent(); network = networkStatus()
-                    log("SUCCESS", "Status Refresh", "Battery, network and app storage readings refreshed.")
-                    result = if (ShizukuBridge.isConnected()) "Optimization finished. See logs for each app force-stop result." else "Safe cache cleanup finished. Connect and authorize Shizuku to force-stop selected apps."
-                    log("SUCCESS", "One-Click Optimization", "Process completed.")
+
+                    optimizationProgress = 96
+                    activityLabel = "FINALIZING SYSTEM REPORT"
+                    used = storageUsed()
+                    free = storageFree()
+                    battery = batteryPercent()
+                    network = networkStatus()
+                    log("SUCCESS", "Final Refresh", "Device readings refreshed. Network: " + network)
+                    delay(250)
+
+                    val sessionCount = (logs.size - logStartCount).coerceAtLeast(0)
+                    val sessionLogs = logs.take(sessionCount)
+                    val successCount = sessionLogs.count { it.contains("| SUCCESS |") }
+                    val skippedCount = sessionLogs.count { it.contains("| INFO |") }
+                    val failedCount = sessionLogs.count { it.contains("| FAILED |") }
+                    optimizationReport = "SUCCESS: $successCount   •   SKIPPED: $skippedCount   •   FAILED: $failedCount"
+                    result = "Optimization checks and safe cleanup completed. Review the activity log for exact results."
+                    log("SUCCESS", "One-Click Optimization", "Completed with $successCount successful, $skippedCount skipped/info, and $failedCount failed log entries.")
                     optimizationProgress = 100
                     activityLabel = "OPTIMIZATION COMPLETE"
                     busy = false
@@ -243,6 +290,7 @@ class MainActivity : ComponentActivity() {
                                     Text("100%", color = Color(0xFF78D68B), fontSize = 42.sp, fontWeight = FontWeight.Black)
                                     Text("COMPLETED", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black, letterSpacing = 1.2.sp)
                                     Text("Optimization process finished. Check the activity log for actual results.", color = Muted, fontSize = 11.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                    if (optimizationReport.isNotBlank()) Text(optimizationReport, color = Yellow, fontSize = 12.sp, fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                                 }
                             } else {
                                 Text(activityLabel, color = Yellow, fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -541,6 +589,27 @@ class MainActivity : ComponentActivity() {
         val level = i?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
         val scale = i?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
         return if (level >= 0 && scale > 0) level * 100 / scale else -1
+    }
+    private fun deviceStorageSummary(): String {
+        return try {
+            val stat = StatFs(Environment.getDataDirectory().absolutePath)
+            val total = stat.totalBytes
+            val available = stat.availableBytes
+            val occupied = (total - available).coerceAtLeast(0)
+            fmt(occupied) + " used • " + fmt(available) + " available • device data storage"
+        } catch (_: Exception) {
+            "Device storage details unavailable"
+        }
+    }
+    private fun memorySummary(): String {
+        return try {
+            val manager = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+            val info = ActivityManager.MemoryInfo()
+            manager.getMemoryInfo(info)
+            fmt(info.availMem) + " available of " + fmt(info.totalMem) + " total • Android memory reading"
+        } catch (_: Exception) {
+            "RAM information unavailable"
+        }
     }
     private fun batteryTemperature(): Float? {
         val i = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
