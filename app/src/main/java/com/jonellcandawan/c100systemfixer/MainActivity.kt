@@ -255,10 +255,11 @@ class MainActivity : ComponentActivity() {
                     )
                 } else {
                 Column(Modifier.fillMaxSize().background(Black).statusBarsPadding()) {
-                    Row(Modifier.fillMaxWidth().background(Panel).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().background(Panel).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("C100", color = Black, fontWeight = FontWeight.Black, modifier = Modifier.background(Yellow).padding(10.dp))
                         Spacer(Modifier.width(12.dp))
-                        Column { Text("SYSTEM FIXER", color = Yellow, fontWeight = FontWeight.Black, letterSpacing = 2.sp); Text("REALME C100 4G • 2026", color = Muted, fontSize = 10.sp) }
+                        Column(Modifier.weight(1f)) { Text("SYSTEM FIXER", color = Yellow, fontWeight = FontWeight.Black, letterSpacing = 2.sp); Text("REALME C100 4G • 2026", color = Muted, fontSize = 10.sp) }
+                        Text("⚙", color = Yellow, fontSize = 27.sp, modifier = Modifier.clickable { page = "Settings" }.padding(6.dp))
                     }
                     when (page) {
                         "Home" -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -536,12 +537,40 @@ class MainActivity : ComponentActivity() {
                             logs.forEach { LogLine(it) }
                             if (logs.isNotEmpty()) ActionButton("CLEAR LOGS") { logs.clear(); prefs.edit().remove("logs").apply() }
                         }
-                        "Settings" -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text("Settings", color = Yellow, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                            InfoCard("Version", "1.1 • C100 System Fixer 2026")
-                            InfoCard("About Me", "Created to help Realme C100 users diagnose common performance issues through safe and supported tools.\nDeveloped by Jonell Candawan")
-                            ActionButton("CONTACT ME ON FACEBOOK") { openUrl("https://www.facebook.com/share/18o1vnbzFd/?mibextid=wwXIfr") }
-                            InfoCard("Disclaimer", "C100 System Fixer 2026 is an independent project developed by Jonell Candawan. It is not affiliated with realme. Use is voluntary and at your own discretion. Protected system changes remain under your control.")
+                        "Settings" -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            Text("SETTINGS", color = Yellow, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
+                            Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
+                                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text("ABOUT C100 SYSTEM FIXER", color = Yellow, fontSize = 18.sp, fontWeight = FontWeight.Black, letterSpacing = 0.5.sp)
+                                    Text("A simple device utility designed to help users check device information and access supported maintenance tools.", color = Color.White, fontSize = 14.sp, lineHeight = 21.sp)
+                                    Text("Version 1.1 • 2026", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                            Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
+                                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                    Text("DEVELOPER", color = Yellow, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
+                                    Text("Developed by", color = Muted, fontSize = 12.sp)
+                                    Text("Jonell Candawan", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                                    OutlinedButton(onClick = { openUrl("https://www.facebook.com/share/1CySVbrLud/?mibextid=wwXIfr") }, modifier = Modifier.fillMaxWidth()) {
+                                        Text("CONTACT DEVELOPER  ↗", fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                            Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
+                                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                    Text("SUPPORT THE DEVELOPER", color = Yellow, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.3.sp)
+                                    Text("Your support is appreciated and helps me continue improving this app.", color = Color.White, fontSize = 13.sp, lineHeight = 19.sp)
+                                    Text("GCash", color = Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("09564536431", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Black, letterSpacing = 0.8.sp)
+                                    Text("JONELL CANDAWAN", color = Yellow, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                                }
+                            }
+                            Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
+                                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("DISCLAIMER", color = Yellow, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
+                                    Text("C100 System Fixer is an independent utility and is not affiliated with or endorsed by realme. Features are limited by Android permissions and device compatibility. Some functions require Shizuku authorization. Results may vary, and no performance improvement is guaranteed. Use the app at your own discretion.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                                }
+                            }
                         }
                         else -> Column(Modifier.weight(1f).padding(16.dp)) { Text(page, color = Yellow, fontSize = 21.sp, fontWeight = FontWeight.Bold) }
                     }
