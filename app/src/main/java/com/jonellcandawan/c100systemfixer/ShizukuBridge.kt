@@ -95,9 +95,9 @@ object ShizukuBridge {
         }
     }
 
-    fun forceStopSelectedApps(selectedPackages: Array<String>): String? {
+    fun forceStopSelectedApps(): String? {
         return try {
-            optimizer?.forceStopApps(selectedPackages)
+            optimizer?.forceStopApps(targets)
         } catch (e: Exception) {
             "FAILED|Shizuku| ${e.message ?: e.javaClass.simpleName}"
         }
