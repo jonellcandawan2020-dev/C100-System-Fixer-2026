@@ -158,8 +158,7 @@ class MainActivity : ComponentActivity() {
                             FeatureCard("App Diagnostics", "Android app and battery management settings.") { page = "App Diagnostics" }
                             Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Text("C100 SYSTEM FIXER 2026", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-                                Text("Developed by me", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Medium)
-                                Text("Jonell Candawan", color = Yellow, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.6.sp)
+                                Text("Developed by Jonell Candawan", color = Yellow, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.4.sp)
                                 Text("Disclaimer: Independent app • Not affiliated with realme • Use at your own discretion.", color = Muted, fontSize = 9.sp, lineHeight = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                             }
                         }
