@@ -87,7 +87,7 @@ object ShizukuBridge {
         try {
             val args = Shizuku.UserServiceArgs(
                 ComponentName(activity, OptimizerUserService::class.java)
-            ).daemon(false).tag("c100-system-fixer-optimizer").version(1)
+            ).daemon(false).tag("c100-system-fixer-optimizer").processNameSuffix("optimizer").version(1)
             Shizuku.bindUserService(args, connection)
             publish("CONNECTING • Starting privileged optimizer service...")
         } catch (e: Exception) {
