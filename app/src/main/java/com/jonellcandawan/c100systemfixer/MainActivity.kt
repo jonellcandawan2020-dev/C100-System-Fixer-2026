@@ -100,8 +100,6 @@ class MainActivity : ComponentActivity() {
             var devEnabled by remember { mutableStateOf(developerOptionsEnabled()) }
             var devDialog by remember { mutableStateOf<String?>(null) }
             var shizukuStatus by remember { mutableStateOf(ShizukuBridge.status()) }
-            val appChoices = listOf("Facebook" to "com.facebook.katana", "YouTube" to "com.google.android.youtube", "Messenger" to "com.facebook.orca", "Instagram" to "com.instagram.android", "TikTok" to "com.zhiliaoapp.musically", "Chrome" to "com.android.chrome")
-            val selectedApps = remember { mutableStateListOf<String>().apply { addAll(prefs.getStringSet("selected_optimizer_apps", appChoices.map { it.second }.toSet()) ?: appChoices.map { it.second }.toSet()) } }
             val scope = rememberCoroutineScope()
             val logs = remember {
                 mutableStateListOf<String>().apply {
@@ -163,7 +161,7 @@ class MainActivity : ComponentActivity() {
                     if (ShizukuBridge.isConnected()) {
                         activityLabel = "STOPPING SELECTED BACKGROUND APPS"
                         optimizationProgress = 60
-                        val commandResult = if (selectedApps.isEmpty()) "INFO|App Manager|No apps selected." else withContext(Dispatchers.IO) { ShizukuBridge.forceStopSelectedApps(selectedApps.toTypedArray()) }
+                        val commandResult = withContext(Dispatchers.IO) { ShizukuBridge.forceStopSelectedApps() }
                         if (commandResult.isNullOrBlank()) {
                             log("FAILED", "Shizuku App Management", "No response from the authorized Shizuku service.")
                         } else {
@@ -281,24 +279,7 @@ class MainActivity : ComponentActivity() {
                             Text("One-Click Optimization", color = Yellow, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                             InfoCard("Shizuku connection", shizukuStatus)
                             ActionButton("CONNECT / AUTHORIZE SHIZUKU") { ShizukuBridge.connect(this@MainActivity) { shizukuStatus = it } }
-                            InfoCard("Background App Manager", "Choose which apps One-Click should attempt to force-stop. Shizuku connection and permission are required. This does not remove apps from Android Recents.")
-                            Text("SELECT APPS TO MANAGE", color = Yellow, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
-                            appChoices.forEach { (label, pkg) ->
-                                Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
-                                    Row(Modifier.fillMaxWidth().clickable {
-                                        if (selectedApps.contains(pkg)) selectedApps.remove(pkg) else selectedApps.add(pkg)
-                                        prefs.edit().putStringSet("selected_optimizer_apps", selectedApps.toSet()).apply()
-                                    }.padding(horizontal = 12.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Checkbox(checked = selectedApps.contains(pkg), onCheckedChange = { checked ->
-                                            if (checked && !selectedApps.contains(pkg)) selectedApps.add(pkg)
-                                            if (!checked) selectedApps.remove(pkg)
-                                            prefs.edit().putStringSet("selected_optimizer_apps", selectedApps.toSet()).apply()
-                                        }, colors = CheckboxDefaults.colors(checkedColor = Yellow, checkmarkColor = Black))
-                                        Text(label, color = Color.White, fontWeight = FontWeight.SemiBold)
-                                    }
-                                }
-                            }
-                            Text(selectedApps.size.toString() + " APP(S) SELECTED", color = Color(0xFF78D68B), fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                            InfoCard("What One-Click can stop", "With Shizuku authorized, the optimizer automatically attempts to force-stop Facebook, YouTube, Messenger, Instagram, TikTok and Chrome when installed. C100 System Fixer stays open. This does not clear Android Recents.")
                             AnimatedActionButton("START ONE-CLICK OPTIMIZATION", onClick = { runOptimization() })
                             InfoCard("Latest result", result)
                             ActionButton("VIEW OPTIMIZATION LOGS") { page = "Logs" }
