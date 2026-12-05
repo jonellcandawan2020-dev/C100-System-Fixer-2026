@@ -2,6 +2,12 @@ package com.jonellcandawan.c100systemfixer
 
 import android.content.Context
 import android.content.Intent
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
+import android.app.DownloadManager
+import android.os.Environment
+import android.net.Uri
+import android.widget.Toast
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
@@ -49,6 +55,29 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val downloadReceiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                if (intent.action != DownloadManager.ACTION_DOWNLOAD_COMPLETE) return
+                val id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L)
+                val expected = getSharedPreferences("c100fixer", Context.MODE_PRIVATE).getLong("shizuku_download_id", -2L)
+                if (id != expected) return
+                val manager = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+                val uri = manager.getUriForDownloadedFile(id)
+                if (uri != null) {
+                    try {
+                        val install = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
+                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        startActivity(install)
+                    } catch (_: Exception) {
+                        Toast.makeText(this@MainActivity, "Download complete. Open Downloads to install Shizuku.", Toast.LENGTH_LONG).show()
+                    }
+                } else {
+                    Toast.makeText(this@MainActivity, "Shizuku download failed. Please try again.", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+        registerReceiver(downloadReceiver, IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE), Context.RECEIVER_NOT_EXPORTED)
         setContent {
             var showDisclaimer by remember { mutableStateOf(!prefs.getBoolean("disclaimer_accepted_v2", false)) }
             var page by remember { mutableStateOf("Home") }
@@ -441,6 +470,26 @@ class MainActivity : ComponentActivity() {
                 }
                 }
             }
+        }
+    }
+
+    private fun downloadShizuku() {
+        try {
+            val url = "https://github.com/RikkaApps/Shizuku/releases/download/v13.6.0/shizuku-v13.6.0.r1086.2650830c-release.apk"
+            val request = DownloadManager.Request(Uri.parse(url))
+                .setTitle("Shizuku APK")
+                .setDescription("Downloading official Shizuku installer")
+                .setMimeType("application/vnd.android.package-archive")
+                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "Shizuku.apk")
+                .setAllowedOverMetered(true)
+                .setAllowedOverRoaming(false)
+            val manager = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+            val id = manager.enqueue(request)
+            prefs.edit().putLong("shizuku_download_id", id).apply()
+            Toast.makeText(this, "Downloading Shizuku. The installer will open when finished.", Toast.LENGTH_LONG).show()
+        } catch (_: Exception) {
+            Toast.makeText(this, "Could not start download. Check your internet connection.", Toast.LENGTH_LONG).show()
         }
     }
 
