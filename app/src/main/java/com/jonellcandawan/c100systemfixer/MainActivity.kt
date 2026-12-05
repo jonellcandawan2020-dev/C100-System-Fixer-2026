@@ -282,6 +282,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun developerOptionsEnabled(): Boolean {
+        return try {
+            Settings.Global.getInt(contentResolver, Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0) == 1
+        } catch (_: Exception) { false }
+    }
     private fun storageUsed(): Long { val s = StatFs(filesDir.absolutePath); return (s.totalBytes - s.availableBytes).coerceAtLeast(0) }
     private fun storageFree(): Long = StatFs(filesDir.absolutePath).availableBytes
     private fun clearOwnCache(): Long { val before = cacheDir.walkTopDown().filter { it.isFile }.sumOf { it.length() }; cacheDir.listFiles()?.forEach { it.deleteRecursively() }; val after = cacheDir.walkTopDown().filter { it.isFile }.sumOf { it.length() }; return (before - after).coerceAtLeast(0) }
