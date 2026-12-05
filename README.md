@@ -1,1 +1,5 @@
-# C100-System-Fixer-2026
+# C100 System Fixer 2026
+
+Android project for Realme C100 4G diagnostics and safe device guidance.
+
+Build: GitHub Actions workflow `.github/workflows/build-apk.yml`.
