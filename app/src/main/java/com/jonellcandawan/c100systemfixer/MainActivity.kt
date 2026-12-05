@@ -41,6 +41,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateColor
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -110,6 +111,8 @@ class MainActivity : ComponentActivity() {
             var devEnabled by remember { mutableStateOf(developerOptionsEnabled()) }
             var devDialog by remember { mutableStateOf<String?>(null) }
             var shizukuStatus by remember { mutableStateOf(ShizukuBridge.status()) }
+            var showShizukuDialog by remember { mutableStateOf(false) }
+            var shizukuMinimized by remember { mutableStateOf(false) }
             val scope = rememberCoroutineScope()
             val logs = remember {
                 mutableStateListOf<String>().apply {
@@ -306,7 +309,15 @@ class MainActivity : ComponentActivity() {
                 animationSpec = infiniteRepeatable(animation = tween(850), repeatMode = RepeatMode.Reverse),
                 label = "optimizationButtonPulse"
             )
-            BackHandler(enabled = page != "Home") { page = "Home" }
+            val scanTextColor by pulseTransition.animateColor(
+                initialValue = Color.White,
+                targetValue = Color(0xFFFFD6A0),
+                animationSpec = infiniteRepeatable(animation = tween(700), repeatMode = RepeatMode.Reverse),
+                label = "smartScanTextPulse"
+            )
+            BackHandler(enabled = page != "Home" || showShizukuDialog) {
+                if (showShizukuDialog) showShizukuDialog = false else page = "Home"
+            }
             MaterialTheme(colorScheme = darkColorScheme(primary = Yellow, onPrimary = Black, background = Black, surface = Panel, onSurface = Color.White)) {
                 if (showBrandIntro) {
                     Box(Modifier.fillMaxSize().background(Black), contentAlignment = Alignment.Center) {
@@ -338,15 +349,12 @@ class MainActivity : ComponentActivity() {
                             Button(onClick = { runOptimization() }, enabled = !busy, modifier = Modifier.fillMaxWidth().height(68.dp).graphicsLayer { scaleX = if (busy) 1f else optimizationPulse; scaleY = if (busy) 1f else optimizationPulse }.border(2.dp, Color.White, androidx.compose.foundation.shape.RoundedCornerShape(16.dp)), shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp), elevation = ButtonDefaults.buttonElevation(defaultElevation = 12.dp, pressedElevation = 3.dp), colors = ButtonDefaults.buttonColors(containerColor = Yellow, contentColor = Black, disabledContainerColor = Color(0xFF8A7600))) {
                                 Text("⚡  ONE-CLICK OPTIMIZATION", fontWeight = FontWeight.Black, fontSize = 16.sp, letterSpacing = 0.4.sp)
                             }
-                            OutlinedButton(onClick = { downloadShizuku() }, modifier = Modifier.fillMaxWidth().height(48.dp)) {
-                                Text("⬇  DOWNLOAD SHIZUKU APK", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
-                            }
-                            OutlinedButton(onClick = { ShizukuBridge.connect(this@MainActivity) { shizukuStatus = it } }, modifier = Modifier.fillMaxWidth().height(42.dp)) {
-                                Text(if (ShizukuBridge.isConnected()) "SHIZUKU CONNECTED" else "CONNECT / AUTHORIZE SHIZUKU", fontWeight = FontWeight.Bold)
+                            Button(onClick = { shizukuMinimized = false; showShizukuDialog = true }, modifier = Modifier.fillMaxWidth().height(46.dp), shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF292929), contentColor = Color.White)) {
+                                Text(if (ShizukuBridge.isConnected()) "◈  SHIZUKU • CONNECTED" else "◈  SHIZUKU", fontWeight = FontWeight.ExtraBold, fontSize = 13.sp)
                             }
                             Text(shizukuStatus, color = if (ShizukuBridge.isConnected()) Color(0xFF78D68B) else Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                            OutlinedButton(onClick = { runSmartScan() }, enabled = !busy, modifier = Modifier.fillMaxWidth().height(48.dp)) {
-                                Text("SMART SCAN", fontWeight = FontWeight.Bold)
+                            Button(onClick = { runSmartScan() }, enabled = !busy, modifier = Modifier.fillMaxWidth().height(54.dp).graphicsLayer { scaleX = if (busy) 1f else optimizationPulse; scaleY = if (busy) 1f else optimizationPulse }.border(2.dp, Color(0xFFFFB15C), androidx.compose.foundation.shape.RoundedCornerShape(16.dp)), shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp), elevation = ButtonDefaults.buttonElevation(defaultElevation = 12.dp, pressedElevation = 3.dp), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF7900), contentColor = Color.White, disabledContainerColor = Color(0xFF99501A))) {
+                                Text("✦  SMART SCAN", color = scanTextColor, fontWeight = FontWeight.Bold, fontSize = 16.sp, letterSpacing = 0.4.sp)
                             }
                             if (busy) {
                                 Column(Modifier.fillMaxWidth().background(Panel, androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -683,6 +691,35 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                             }
+                        }
+                    }
+                }
+                if (showShizukuDialog) {
+                    Dialog(onDismissRequest = { showShizukuDialog = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+                        Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp), shape = androidx.compose.foundation.shape.RoundedCornerShape(22.dp)) {
+                            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Text("SHIZUKU", color = Yellow, fontSize = 17.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp, modifier = Modifier.weight(1f))
+                                    Text("—", color = Muted, fontSize = 24.sp, modifier = Modifier.clickable { showShizukuDialog = false; shizukuMinimized = true }.padding(horizontal = 10.dp, vertical = 2.dp))
+                                    Text("✕", color = Yellow, fontSize = 20.sp, modifier = Modifier.clickable { showShizukuDialog = false; shizukuMinimized = false }.padding(6.dp))
+                                }
+                                Text("Choose what you want to do with Shizuku.", color = Muted, fontSize = 12.sp)
+                                Button(onClick = { downloadShizuku(); showShizukuDialog = false; shizukuMinimized = false }, modifier = Modifier.fillMaxWidth().height(48.dp), colors = ButtonDefaults.buttonColors(containerColor = Yellow, contentColor = Black)) {
+                                    Text("⬇  DOWNLOAD SHIZUKU", fontWeight = FontWeight.Black)
+                                }
+                                OutlinedButton(onClick = { ShizukuBridge.connect(this@MainActivity) { shizukuStatus = it } }, modifier = Modifier.fillMaxWidth().height(48.dp)) {
+                                    Text(if (ShizukuBridge.isConnected()) "CONNECTED • CHECK STATUS" else "CONNECT SHIZUKU", fontWeight = FontWeight.Bold)
+                                }
+                                Text(shizukuStatus, color = if (ShizukuBridge.isConnected()) Color(0xFF78D68B) else Muted, fontSize = 11.sp)
+                                Text("Minimize keeps a small shortcut on Home. Close removes the window.", color = Muted, fontSize = 10.sp)
+                            }
+                        }
+                    }
+                }
+                if (shizukuMinimized && !showShizukuDialog && !showBrandIntro && !showDisclaimer) {
+                    Box(Modifier.fillMaxSize().padding(16.dp).navigationBarsPadding(), contentAlignment = Alignment.BottomEnd) {
+                        Surface(color = Color(0xFF303030), shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp), shadowElevation = 8.dp, modifier = Modifier.clickable { shizukuMinimized = false; showShizukuDialog = true }) {
+                            Text("◈ SHIZUKU", color = Yellow, fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
                         }
                     }
                 }
