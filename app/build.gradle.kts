@@ -21,8 +21,8 @@ android {
         applicationId = "com.jonellcandawan.c100systemfixer"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.0.1-beta"
         buildConfigField("String", "RESEND_API_KEY", "\"${System.getenv("RESEND_API_KEY") ?: ""}\"")
     }
 
