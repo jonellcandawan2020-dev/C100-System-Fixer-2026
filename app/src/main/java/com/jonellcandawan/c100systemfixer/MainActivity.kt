@@ -627,15 +627,77 @@ class MainActivity : ComponentActivity() {
                             Text("Other Tools", color = Yellow, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                             InfoCard("Battery Monitor", battery.toString() + "% battery")
                             ActionButton("REFRESH DEVICE STATUS") { refresh() }
-                            FeatureCard("Storage Analyzer", "Open Android storage settings.") { openSetting(Settings.ACTION_INTERNAL_STORAGE_SETTINGS); log("OPENED", "Storage Analyzer", "Opened storage settings.") }
+                            FeatureCard("Storage Analyzer", "Analyze device storage directly inside the app.") { page = "Storage Analyzer" }
+                            FeatureCard("RAM Monitor", "Read live available memory and usage.") { page = "RAM Monitor" }
                             FeatureCard("Temperature Monitor", "Read battery sensor temperature when available.") { page = "Temperature Monitor" }
                             FeatureCard("Internet Status Test", "Check Android's active network status; not a Mbps speed test.") { page = "Internet Status Test" }
-                            FeatureCard("App Manager", "Manage apps through Android settings.") { openSetting(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS); log("OPENED", "App Manager", "Opened app settings.") }
-                            FeatureCard("App Diagnostics", "Android app and battery management settings.") { page = "App Diagnostics" }
+                            FeatureCard("App Manager", "View installed apps and launch them from here.") { page = "App Manager" }
+                            FeatureCard("App Diagnostics", "Run an in-app inventory and diagnostic check.") { page = "App Diagnostics" }
                             FeatureCard("Full Device Information", "View model, Android, battery, network and storage readings.") { page = "Full Device Information" }
                             FeatureCard("Hardware Test", "Open built-in settings for manual checks.") { page = "Hardware Test" }
                             FeatureCard("Performance History", "See recorded app actions.") { page = "Logs" }
                             FeatureCard("Report Generator", "Generate and share current diagnostic readings.") { page = "Report Generator" }
+                        }
+                        "Storage Analyzer" -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            val stat = StatFs(Environment.getDataDirectory().absolutePath)
+                            val totalBytes = stat.totalBytes
+                            val freeBytes = stat.availableBytes
+                            val usedBytes = (totalBytes - freeBytes).coerceAtLeast(0L)
+                            val freePercent = if (totalBytes > 0L) freeBytes * 100.0 / totalBytes else 0.0
+                            Text("Storage Analyzer", color = Yellow, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                            InfoCard("Total device storage", fmt(totalBytes))
+                            InfoCard("Used storage", fmt(usedBytes))
+                            InfoCard("Available storage", fmt(freeBytes) + " • " + String.format(Locale.US, "%.1f%% free", freePercent))
+                            InfoCard("Storage status", if (freePercent < 10.0) "LOW SPACE • Free up storage to help avoid slowdowns." else "HEALTHY • Storage space is above the low-space threshold.")
+                            InfoCard("Safe action", "This analyzer does not delete personal files. Review large videos, downloads and unused apps yourself before removing anything.")
+                            ActionButton("REFRESH STORAGE") { used = storageUsed(); free = storageFree(); log("SUCCESS", "Storage Analyzer", "Device storage readings refreshed.") }
+                        }
+                        "RAM Monitor" -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            val manager = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+                            val info = ActivityManager.MemoryInfo()
+                            manager.getMemoryInfo(info)
+                            val usedRam = (info.totalMem - info.availMem).coerceAtLeast(0L)
+                            val availablePercent = if (info.totalMem > 0L) info.availMem * 100.0 / info.totalMem else 0.0
+                            Text("RAM Monitor", color = Yellow, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                            InfoCard("Total RAM", fmt(info.totalMem))
+                            InfoCard("Used RAM estimate", fmt(usedRam))
+                            InfoCard("Available RAM", fmt(info.availMem) + " • " + String.format(Locale.US, "%.1f%% free", availablePercent))
+                            InfoCard("Memory pressure", if (info.lowMemory || availablePercent < 10.0) "HIGH • Close apps you are not using and allow the phone to cool." else "NORMAL • Android is reporting no low-memory condition.")
+                            InfoCard("Note", "Android manages RAM automatically. Clearing RAM repeatedly can make apps reload and may increase lag.")
+                            ActionButton("REFRESH RAM") { log("SUCCESS", "RAM Monitor", memorySummary()) }
+                        }
+                        "App Manager" -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            val installedApps = try { packageManager.getInstalledApplications(0).sortedBy { packageManager.getApplicationLabel(it).toString().lowercase(Locale.getDefault()) }.take(50) } catch (_: Exception) { emptyList() }
+                            Text("App Manager", color = Yellow, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                            InfoCard("Apps visible to this tool", installedApps.size.toString() + " • Android may hide some apps due to package visibility rules.")
+                            InfoCard("How it works", "Choose OPEN to launch an app. Android does not allow this utility to silently uninstall or change another app's settings.")
+                            installedApps.forEach { app ->
+                                val appName = try { packageManager.getApplicationLabel(app).toString() } catch (_: Exception) { app.packageName }
+                                Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
+                                    Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text(appName, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                            Text(app.packageName, color = Muted, fontSize = 10.sp)
+                                        }
+                                        Text("OPEN", color = Yellow, fontWeight = FontWeight.Bold, modifier = Modifier.clickable {
+                                            try {
+                                                val launch = packageManager.getLaunchIntentForPackage(app.packageName)
+                                                if (launch != null) startActivity(launch) else Toast.makeText(this@MainActivity, "No launch screen for this app.", Toast.LENGTH_SHORT).show()
+                                            } catch (_: Exception) { Toast.makeText(this@MainActivity, "Unable to open app.", Toast.LENGTH_SHORT).show() }
+                                        }.padding(8.dp))
+                                    }
+                                }
+                            }
+                        }
+                        "App Diagnostics" -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            val apps = try { packageManager.getInstalledApplications(0) } catch (_: Exception) { emptyList() }
+                            val launchable = apps.count { packageManager.getLaunchIntentForPackage(it.packageName) != null }
+                            Text("App Diagnostics", color = Yellow, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                            InfoCard("Visible installed apps", apps.size.toString())
+                            InfoCard("Launchable apps", launchable.toString())
+                            InfoCard("Diagnostic result", if (apps.isNotEmpty()) "GOOD • Android returned an installed-app inventory." else "UNKNOWN • Android did not return an app inventory.")
+                            InfoCard("Limitations", "Per-app background CPU/RAM usage and battery history require special Android usage access. This tool will not pretend to measure data it cannot access.")
+                            ActionButton("RUN APP CHECK") { log("SUCCESS", "App Diagnostics", apps.size.toString() + " visible apps • " + launchable + " launchable apps") }
                         }
                         "Temperature Monitor" -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text("Temperature Monitor", color = Yellow, fontSize = 21.sp, fontWeight = FontWeight.Bold)
@@ -660,11 +722,16 @@ class MainActivity : ComponentActivity() {
                             InfoCard("RAM variant", "Not reliably exposed by standard Android APIs. Confirm marketed RAM and extended RAM in phone settings.")
                         }
                         "Hardware Test" -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            val sensorManager = getSystemService(Context.SENSOR_SERVICE) as SensorManager
+                            val sensors = sensorManager.getSensorList(Sensor.TYPE_ALL)
                             Text("Hardware Test", color = Yellow, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                            InfoCard("Automated test", "NOT SUPPORTED universally. Android has no standard public API for a full screen, speaker, camera and sensor test.")
-                            ActionButton("OPEN DISPLAY SETTINGS") { openSetting(Settings.ACTION_DISPLAY_SETTINGS); log("OPENED", "Display Settings", "Opened display settings.") }
-                            ActionButton("OPEN SOUND SETTINGS") { openSetting(Settings.ACTION_SOUND_SETTINGS); log("OPENED", "Sound Settings", "Opened sound settings.") }
-                            ActionButton("OPEN CAMERA") { try { startActivity(Intent("android.media.action.IMAGE_CAPTURE")); log("OPENED", "Camera", "Camera app requested.") } catch (_: Exception) { log("FAILED", "Camera", "No camera app found.") } }
+                            InfoCard("Sensor inventory", sensors.size.toString() + " sensors reported by Android")
+                            sensors.distinctBy { it.type }.forEach { sensor ->
+                                InfoCard(sensor.name ?: "Unnamed sensor", "Type " + sensor.type + " • " + (sensor.vendor ?: "Vendor unavailable"))
+                            }
+                            InfoCard("Display / touch / speaker / camera", "These need a live user interaction or dedicated test pattern. This screen does not claim they passed automatically.")
+                            InfoCard("Test tip", "Check touch response across the screen, play a sound, take a camera photo and verify the display for dead pixels.")
+                            ActionButton("REFRESH SENSOR LIST") { log("SUCCESS", "Hardware Test", sensors.size.toString() + " sensors detected.") }
                         }
                         "Report Generator" -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text("Diagnostic Report", color = Yellow, fontSize = 21.sp, fontWeight = FontWeight.Bold)
