@@ -26,6 +26,22 @@ android {
         buildConfigField("String", "RESEND_API_KEY", "\"${System.getenv("RESEND_API_KEY") ?: ""}\"")
     }
 
+    signingConfigs {
+        create("release") {
+            storeFile = file(System.getenv("C100_KEYSTORE_PATH") ?: "release-key.jks")
+            storePassword = System.getenv("C100_KEYSTORE_PASSWORD") ?: ""
+            keyAlias = System.getenv("C100_KEY_ALIAS") ?: ""
+            keyPassword = System.getenv("C100_KEY_PASSWORD") ?: ""
+        }
+    }
+
+    buildTypes {
+        getByName("release") {
+            signingConfig = signingConfigs.getByName("release")
+            isMinifyEnabled = false
+        }
+    }
+
     buildFeatures {
         compose = true
         aidl = true
