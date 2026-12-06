@@ -23,11 +23,13 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "1.0"
+        buildConfigField("String", "RESEND_API_KEY", "\"${System.getenv("RESEND_API_KEY") ?: ""}\"")
     }
 
     buildFeatures {
         compose = true
         aidl = true
+        buildConfig = true
     }
 }
 
