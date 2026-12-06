@@ -1,4 +1,5 @@
 name: Build Android APK
+# Rebuild to include latest repository secrets
 on:
   workflow_dispatch:
   push:
