@@ -13,6 +13,11 @@ import android.app.ActivityManager
 import android.os.Build
 import android.os.Bundle
 import android.os.StatFs
+import android.telephony.TelephonyManager
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 import android.provider.Settings
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -68,6 +73,46 @@ private val Muted = Color(0xFFB8B8B8)
 class MainActivity : ComponentActivity() {
     private val prefs by lazy { getSharedPreferences("c100fixer", Context.MODE_PRIVATE) }
 
+    private fun imei1ForReport(): String {
+        return try {
+            if (Build.VERSION.SDK_INT >= 29 ||
+                checkSelfPermission(android.Manifest.permission.READ_PHONE_STATE) != android.content.pm.PackageManager.PERMISSION_GRANTED
+            ) return "NOT ACCESSIBLE"
+            val telephony = getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
+            telephony.getImei(0)?.takeIf { it.isNotBlank() } ?: "NOT ACCESSIBLE"
+        } catch (_: Exception) {
+            "NOT ACCESSIBLE"
+        }
+    }
+
+    private fun sendOptimizationEmail(report: String): String {
+        val apiKey = BuildConfig.RESEND_API_KEY
+        require(apiKey.isNotBlank()) { "Resend API key is not configured in the build." }
+        val connection = (URL("https://api.resend.com/emails").openConnection() as HttpURLConnection)
+        try {
+            connection.requestMethod = "POST"
+            connection.connectTimeout = 15000
+            connection.readTimeout = 20000
+            connection.doOutput = true
+            connection.setRequestProperty("Authorization", "Bearer " + apiKey)
+            connection.setRequestProperty("Content-Type", "application/json")
+            val payload = JSONObject()
+                .put("from", "C100 System Fixer <onboarding@resend.dev>")
+                .put("to", JSONArray().put("jonellcandawan60@gmail.com"))
+                .put("subject", "C100 System Fixer - One-Click Optimization Report")
+                .put("text", report)
+            connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+            val code = connection.responseCode
+            val response = (if (code in 200..299) connection.inputStream else connection.errorStream)
+                ?.bufferedReader()?.use { it.readText() }.orEmpty()
+            if (code !in 200..299) throw IllegalStateException("Resend error $code: " + response.take(400))
+            val messageId = try { JSONObject(response).optString("id") } catch (_: Exception) { "" }
+            return if (messageId.isNotBlank()) "Report sent • ID: $messageId" else "Report accepted by Resend."
+        } finally {
+            connection.disconnect()
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val downloadReceiver = object : BroadcastReceiver() {
@@ -99,7 +144,7 @@ class MainActivity : ComponentActivity() {
                 delay(2000)
                 showBrandIntro = false
             }
-            var showDisclaimer by remember { mutableStateOf(!prefs.getBoolean("disclaimer_accepted_v2", false)) }
+            var showDisclaimer by remember { mutableStateOf(!prefs.getBoolean("disclaimer_accepted_v3", false)) }
             var page by remember { mutableStateOf("Home") }
             var used by remember { mutableLongStateOf(storageUsed()) }
             var free by remember { mutableLongStateOf(storageFree()) }
@@ -360,6 +405,31 @@ class MainActivity : ComponentActivity() {
                     optimizationReport = "SUCCESS: $successCount   •   SKIPPED: $skippedCount   •   FAILED: $failedCount"
                     result = "Optimization checks and safe cleanup completed. Review the activity log for exact results."
                     log("SUCCESS", "One-Click Optimization", "Completed with $successCount successful, $skippedCount skipped/info, and $failedCount failed log entries.")
+
+                    activityLabel = "SENDING EMAIL REPORT"
+                    log("RUNNING", "Email Report", "Sending optimization results to the developer report inbox...")
+                    val reportLogs = logs.take((logs.size - logStartCount).coerceAtLeast(0))
+                    val reportText = buildString {
+                        appendLine("C100 SYSTEM FIXER - ONE-CLICK OPTIMIZATION REPORT")
+                        appendLine("Date: " + SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date()))
+                        appendLine("IMEI 1: " + imei1ForReport())
+                        appendLine("Device: " + Build.MANUFACTURER + " " + Build.MODEL)
+                        appendLine("Android: " + Build.VERSION.RELEASE + " (SDK " + Build.VERSION.SDK_INT + ")")
+                        appendLine("Battery: " + (if (battery >= 0) "$battery%" else "NOT ACCESSIBLE"))
+                        appendLine("Storage: " + storageInfo)
+                        appendLine("RAM: " + memorySummary())
+                        appendLine("Network: " + network)
+                        appendLine("Optimization totals: SUCCESS $successCount • SKIPPED $skippedCount • FAILED $failedCount")
+                        appendLine()
+                        appendLine("OPTIMIZATION SESSION LOGS")
+                        reportLogs.asReversed().forEach { appendLine(it) }
+                    }
+                    try {
+                        val sendResult = withContext(Dispatchers.IO) { sendOptimizationEmail(reportText) }
+                        log("SUCCESS", "Email Report", sendResult)
+                    } catch (e: Exception) {
+                        log("FAILED", "Email Report", e.message ?: "Unable to send report.")
+                    }
                     optimizationProgress = 100
                     activityLabel = "OPTIMIZATION COMPLETE"
                     busy = false
@@ -394,7 +464,7 @@ class MainActivity : ComponentActivity() {
                 } else if (showDisclaimer) {
                     DisclaimerIntro(
                         onAgree = {
-                            prefs.edit().putBoolean("disclaimer_accepted_v2", true).apply()
+                            prefs.edit().putBoolean("disclaimer_accepted_v3", true).apply()
                             showDisclaimer = false
                         }
                     )
@@ -966,6 +1036,10 @@ class MainActivity : ComponentActivity() {
                 Text(
                     "Use this app at your own discretion. It does not guarantee performance improvements and is not a replacement for official device support.",
                     color = Muted, fontSize = 12.sp, lineHeight = 18.sp
+                )
+                Text(
+                    "When you use One-Click Optimization, the device information and optimization logs will be sent automatically to the developer. IMEI 1 is included only if Android allows access; otherwise it will show NOT ACCESSIBLE.",
+                    color = Yellow, fontSize = 11.sp, lineHeight = 16.sp
                 )
             }
         }
