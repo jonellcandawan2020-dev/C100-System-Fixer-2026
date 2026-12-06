@@ -73,6 +73,60 @@ private val Muted = Color(0xFFB8B8B8)
 class MainActivity : ComponentActivity() {
     private val prefs by lazy { getSharedPreferences("c100fixer", Context.MODE_PRIVATE) }
 
+    private data class ReleaseUpdate(val tag: String, val title: String, val notes: String, val apkUrl: String)
+
+    private fun isNewerVersion(remote: String, current: String): Boolean {
+        val remoteParts = Regex("\\d+").findAll(remote).mapNotNull { it.value.toIntOrNull() }.toList()
+        val currentParts = Regex("\\d+").findAll(current).mapNotNull { it.value.toIntOrNull() }.toList()
+        val count = maxOf(remoteParts.size, currentParts.size)
+        for (i in 0 until count) {
+            val a = remoteParts.getOrElse(i) { 0 }
+            val b = currentParts.getOrElse(i) { 0 }
+            if (a != b) return a > b
+        }
+        return false
+    }
+
+    private fun findLatestTestUpdate(): ReleaseUpdate? {
+        val connection = URL("https://api.github.com/repos/jonellcandawan2020-dev/C100-System-Fixer-2026/releases?per_page=10")
+            .openConnection() as HttpURLConnection
+        try {
+            connection.requestMethod = "GET"
+            connection.connectTimeout = 15000
+            connection.readTimeout = 20000
+            connection.setRequestProperty("Accept", "application/vnd.github+json")
+            connection.setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
+            val code = connection.responseCode
+            if (code !in 200..299) throw IllegalStateException("Update check failed (HTTP $code)")
+            val body = connection.inputStream.bufferedReader().use { it.readText() }
+            val releases = JSONArray(body)
+            val current = packageManager.getPackageInfo(packageName, 0).versionName ?: "1.0"
+            for (i in 0 until releases.length()) {
+                val release = releases.optJSONObject(i) ?: continue
+                if (release.optBoolean("draft", false)) continue
+                val tag = release.optString("tag_name")
+                if (tag.isBlank() || !isNewerVersion(tag, current)) continue
+                val assets = release.optJSONArray("assets") ?: continue
+                for (j in 0 until assets.length()) {
+                    val asset = assets.optJSONObject(j) ?: continue
+                    val fileName = asset.optString("name")
+                    val url = asset.optString("browser_download_url")
+                    if (fileName.endsWith(".apk", ignoreCase = true) && url.startsWith("https://")) {
+                        return ReleaseUpdate(
+                            tag,
+                            release.optString("name").ifBlank { tag },
+                            release.optString("body"),
+                            url
+                        )
+                    }
+                }
+            }
+            return null
+        } finally {
+            connection.disconnect()
+        }
+    }
+
     private fun imei1ForReport(): String {
         return try {
             if (Build.VERSION.SDK_INT >= 29 ||
@@ -119,7 +173,27 @@ class MainActivity : ComponentActivity() {
             override fun onReceive(context: Context, intent: Intent) {
                 if (intent.action != DownloadManager.ACTION_DOWNLOAD_COMPLETE) return
                 val id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L)
-                val expected = getSharedPreferences("c100fixer", Context.MODE_PRIVATE).getLong("shizuku_download_id", -2L)
+                val downloadPrefs = getSharedPreferences("c100fixer", Context.MODE_PRIVATE)
+                val updateExpected = downloadPrefs.getLong("update_download_id", -3L)
+                if (id == updateExpected) {
+                    val manager = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+                    val uri = manager.getUriForDownloadedFile(id)
+                    downloadPrefs.edit().remove("update_download_id").apply()
+                    if (uri != null) {
+                        try {
+                            val install = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
+                                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            startActivity(install)
+                        } catch (_: Exception) {
+                            Toast.makeText(this@MainActivity, "APK downloaded. Allow C100 System Fixer to install unknown apps, then open the APK from Downloads.", Toast.LENGTH_LONG).show()
+                        }
+                    } else {
+                        Toast.makeText(this@MainActivity, "Update download failed. Please check your connection and try again.", Toast.LENGTH_LONG).show()
+                    }
+                    return
+                }
+                val expected = downloadPrefs.getLong("shizuku_download_id", -2L)
                 if (id != expected) return
                 val manager = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
                 val uri = manager.getUriForDownloadedFile(id)
@@ -161,6 +235,12 @@ class MainActivity : ComponentActivity() {
             var shizukuStatus by remember { mutableStateOf(ShizukuBridge.status()) }
             var showShizukuDialog by remember { mutableStateOf(false) }
             var shizukuMinimized by remember { mutableStateOf(false) }
+            var updateChecking by remember { mutableStateOf(false) }
+            var updateDownloading by remember { mutableStateOf(false) }
+            var updateStatus by remember { mutableStateOf("Not checked yet") }
+            var updateTitle by remember { mutableStateOf("") }
+            var updateNotes by remember { mutableStateOf("") }
+            var updateDownloadUrl by remember { mutableStateOf<String?>(null) }
             val scope = rememberCoroutineScope()
             val logs = remember {
                 mutableStateListOf<String>().apply {
@@ -176,6 +256,50 @@ class MainActivity : ComponentActivity() {
             fun refresh() {
                 used = storageUsed(); free = storageFree(); battery = batteryPercent(); network = networkStatus()
                 result = "Device status refreshed."
+            }
+            fun checkForUpdates() {
+                if (updateChecking) return
+                updateChecking = true
+                updateDownloading = false
+                updateDownloadUrl = null
+                updateStatus = "Checking GitHub for the latest beta release..."
+                scope.launch {
+                    try {
+                        val release = withContext(Dispatchers.IO) { findLatestTestUpdate() }
+                        if (release == null) {
+                            updateStatus = "You're using the latest version, or no newer test APK has been published yet."
+                            updateTitle = ""
+                            updateNotes = ""
+                        } else {
+                            updateTitle = release.title
+                            updateNotes = release.notes
+                            updateDownloadUrl = release.apkUrl
+                            updateStatus = "UPDATE AVAILABLE • " + release.tag
+                        }
+                    } catch (e: Exception) {
+                        updateStatus = "Couldn't check for updates. Check your internet and try again."
+                    } finally {
+                        updateChecking = false
+                    }
+                }
+            }
+            fun downloadAppUpdate() {
+                val url = updateDownloadUrl ?: return
+                try {
+                    val request = DownloadManager.Request(Uri.parse(url))
+                        .setTitle("C100 System Fixer update")
+                        .setDescription("Downloading " + updateTitle)
+                        .setMimeType("application/vnd.android.package-archive")
+                        .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                        .setDestinationInExternalFilesDir(this@MainActivity, Environment.DIRECTORY_DOWNLOADS, "C100-System-Fixer-update.apk")
+                    val manager = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+                    val id = manager.enqueue(request)
+                    prefs.edit().putLong("update_download_id", id).apply()
+                    updateDownloading = true
+                    updateStatus = "Downloading update... Android will ask you to confirm installation."
+                } catch (_: Exception) {
+                    updateStatus = "Could not start the download. Please try again."
+                }
             }
             fun runSmartScan() {
                 if (busy) return
@@ -841,7 +965,24 @@ class MainActivity : ComponentActivity() {
                                 Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Text("ABOUT C100 SYSTEM FIXER", color = Yellow, fontSize = 18.sp, fontWeight = FontWeight.Black, letterSpacing = 0.5.sp)
                                     Text("A simple device utility designed to help users check device information and access supported maintenance tools.", color = Color.White, fontSize = 14.sp, lineHeight = 21.sp)
-                                    Text("Version 1.1 • 2026", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("Version " + BuildConfig.VERSION_NAME + " • Beta testing", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                            Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
+                                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text("APP UPDATES", color = Yellow, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.4.sp)
+                                    Text("Current version: " + BuildConfig.VERSION_NAME, color = Muted, fontSize = 12.sp)
+                                    Text(updateStatus, color = if (updateDownloadUrl != null) Yellow else Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, lineHeight = 19.sp)
+                                    if (updateTitle.isNotBlank()) Text(updateTitle, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                    if (updateNotes.isNotBlank()) Text(updateNotes.take(500), color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
+                                    OutlinedButton(onClick = { checkForUpdates() }, enabled = !updateChecking, modifier = Modifier.fillMaxWidth()) {
+                                        Text(if (updateChecking) "CHECKING..." else "CHECK FOR UPDATES", color = Yellow, fontWeight = FontWeight.Bold)
+                                    }
+                                    if (updateDownloadUrl != null) {
+                                        Button(onClick = { downloadAppUpdate() }, enabled = !updateDownloading, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Yellow, contentColor = Black)) {
+                                            Text(if (updateDownloading) "DOWNLOADING..." else "DOWNLOAD & INSTALL", fontWeight = FontWeight.Black)
+                                        }
+                                    }
                                 }
                             }
                             Card(colors = CardDefaults.cardColors(containerColor = Panel), modifier = Modifier.fillMaxWidth()) {
