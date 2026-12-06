@@ -22,6 +22,11 @@ jobs:
           C100_KEYSTORE_BASE64: ${{ secrets.C100_KEYSTORE_BASE64 }}
         run: |
           echo "$C100_KEYSTORE_BASE64" | base64 --decode > app/release-key.jks
+      - name: Verify signing keystore alias
+        env:
+          C100_KEYSTORE_PASSWORD: ${{ secrets.C100_KEYSTORE_PASSWORD }}
+        run: |
+          keytool -list -keystore app/release-key.jks -storepass "$C100_KEYSTORE_PASSWORD"
       - name: Build release APK
         env:
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
