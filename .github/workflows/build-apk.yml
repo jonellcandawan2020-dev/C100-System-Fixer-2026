@@ -1,5 +1,4 @@
 name: Build Android APK
-# Rebuild to include latest repository secrets
 on:
   workflow_dispatch:
   push:
@@ -18,11 +17,20 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
-      - name: Build debug APK
+      - name: Restore permanent signing key
+        env:
+          C100_KEYSTORE_BASE64: ${{ secrets.C100_KEYSTORE_BASE64 }}
+        run: |
+          echo "$C100_KEYSTORE_BASE64" | base64 --decode > app/release-key.jks
+      - name: Build release APK
         env:
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-        run: gradle --no-daemon assembleDebug
+          C100_KEYSTORE_PATH: release-key.jks
+          C100_KEYSTORE_PASSWORD: ${{ secrets.C100_KEYSTORE_PASSWORD }}
+          C100_KEY_ALIAS: ${{ secrets.C100_KEY_ALIAS }}
+          C100_KEY_PASSWORD: ${{ secrets.C100_KEY_PASSWORD }}
+        run: gradle --no-daemon assembleRelease
       - uses: actions/upload-artifact@v4
         with:
-          name: C100-System-Fixer-2026-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: C100-System-Fixer-2026-release
+          path: app/build/outputs/apk/release/app-release.apk
