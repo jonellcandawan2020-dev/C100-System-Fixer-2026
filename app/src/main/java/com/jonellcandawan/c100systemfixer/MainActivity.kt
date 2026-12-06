@@ -474,6 +474,7 @@ class MainActivity : ComponentActivity() {
                         Image(painter = painterResource(id = R.mipmap.ic_launcher), contentDescription = "C100 System Fixer app icon", modifier = Modifier.size(42.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp)), contentScale = ContentScale.Crop)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) { Text("SYSTEM FIXER", color = Yellow, fontWeight = FontWeight.Black, letterSpacing = 2.sp); Text("REALME C100 4G • 2026", color = Muted, fontSize = 10.sp) }
+                        Text("v1.0 BETA RELEASE", color = Black, fontSize = 8.sp, fontWeight = FontWeight.Black, letterSpacing = 0.2.sp, modifier = Modifier.background(Yellow, androidx.compose.foundation.shape.RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 5.dp))
                         Text("⚙", color = Yellow, fontSize = 27.sp, modifier = Modifier.clickable { page = if (page == "Settings") "Home" else "Settings" }.padding(6.dp))
                     }
                     when (if (page == "Settings") "Home" else page) {
